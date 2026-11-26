@@ -72,7 +72,7 @@ class CreateTaskModal extends Component
 
         if ($isMultiple) {
             $firstUser = User::find($this->userIds[0]);
-            $creatorId = ($firstUser && $firstUser->isHead()) ? 2 : Auth::id();
+            $creatorId = ($firstUser && $firstUser->isHead()) ? config('tasks.head_tasks_creator_id') : Auth::id();
         } else {
             $creatorId = $this->creatorId ?? Auth::id();
         }

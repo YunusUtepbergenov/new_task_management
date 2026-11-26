@@ -62,7 +62,7 @@ class CreateTaskForm extends Component
         $users = User::whereIn('id', $this->task_employee)->get()->keyBy('id');
 
         $firstUser = $users->get($this->task_employee[0]);
-        $creator = ($firstUser && $firstUser->role_id == 2) ? 2 : Auth::id();
+        $creator = ($firstUser && $firstUser->role_id == 2) ? config('tasks.head_tasks_creator_id') : Auth::id();
 
         foreach ($this->task_employee as $userId) {
             $user = $users->get($userId);
