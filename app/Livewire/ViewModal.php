@@ -12,6 +12,7 @@ use App\Models\Task;
 use App\Models\TaskLog;
 use App\Models\User;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Livewire\Attributes\Computed;
@@ -213,17 +214,24 @@ class ViewModal extends Component
                 return;
             }
 
+            // Save every member's score in one transaction and notify only afterwards,
+            // so a failing notification can't leave the rest of the group unscored.
+            DB::transaction(function () use ($groupTasks) {
+                foreach ($groupTasks as $groupTask) {
+                    $groupTask->update([
+                        'status' => 'Выполнено',
+                        'total' => floatval($this->groupScores[$groupTask->id]),
+                    ]);
+                    TaskLog::create([
+                        'task_id' => $groupTask->id,
+                        'user_id' => Auth::id(),
+                        'action' => 'confirmed',
+                        'description' => __('notifications.task_confirmed_score') . ' ' . $this->groupScores[$groupTask->id],
+                    ]);
+                }
+            });
+
             foreach ($groupTasks as $groupTask) {
-                $groupTask->update([
-                    'status' => 'Выполнено',
-                    'total' => floatval($this->groupScores[$groupTask->id]),
-                ]);
-                TaskLog::create([
-                    'task_id' => $groupTask->id,
-                    'user_id' => Auth::id(),
-                    'action' => 'confirmed',
-                    'description' => __('notifications.task_confirmed_score') . ' ' . $this->groupScores[$groupTask->id],
-                ]);
                 event(new TaskConfirmedEvent($groupTask));
             }
         } else {
