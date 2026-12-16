@@ -40,7 +40,7 @@
                         <td width="40" style="font-family:Cambria;border:1px solid #000">{{$task->user->name}}</td>
                         <td width="20" style="font-family:Cambria;border:1px solid #000">{{$task->deadline}}</td>
                         <td width="40" style="font-family:Cambria;border:1px solid #000; font-weight:bold">{{(isset($task->score)) ? substr($task->score->name, strpos($task->score->name, '.') + 1) : ''}}</td>
-                        <td width="10" style="text-align:center;font-family:Cambria;border:1px solid #000; font-weight:bold">{{ (isset($task->total)) ? $task->total.'/'.$task->score->max_score : ''}}</td>
+                        <td width="10" style="text-align:center;font-family:Cambria;border:1px solid #000; font-weight:bold">{{ (isset($task->total)) ? $task->total.'/'.$task->maxScore() : ''}}</td>
                     </tr>
                     {{$count++}}
                 @endif

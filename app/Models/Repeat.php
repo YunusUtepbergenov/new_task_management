@@ -11,6 +11,7 @@ class Repeat extends Model
 
     protected $fillable = [
         'task_id',
+        'score_id',
         'repeat',
         'day',
         'deadline'

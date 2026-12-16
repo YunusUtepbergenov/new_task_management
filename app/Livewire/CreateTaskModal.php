@@ -12,6 +12,7 @@ use App\Services\TaskService;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\On;
 use Livewire\Component;
 use Livewire\WithFileUploads;
@@ -22,21 +23,21 @@ class CreateTaskModal extends Component
 
     public string $name = '';
     public string $deadline = '';
-    public $scoreId = null;
+    public ?string $category = null;
     public $creatorId = null;
     public array $userIds = [];
     public $files = [];
     public ?string $errorMsg = null;
     public array $filteredSectors = [];
     public array $creators = [];
-    public array $scoresGrouped = [];
+    public array $categoryOptions = [];
 
     public function mount(): void
     {
         $user = Auth::user();
 
         $this->loadFilteredSectors($user);
-        $this->loadScoresGrouped($user);
+        $this->categoryOptions = (new TaskService())->categoryOptions($this->assignsSupportStaff($user));
         $this->loadCreators($user);
 
         $this->creatorId = $user->isResearcher()
@@ -48,7 +49,7 @@ class CreateTaskModal extends Component
     public function openModal(): void
     {
         $user = Auth::user();
-        $this->reset(['name', 'deadline', 'scoreId', 'userIds', 'files', 'errorMsg']);
+        $this->reset(['name', 'deadline', 'category', 'userIds', 'files', 'errorMsg']);
         $this->creatorId = $user->isResearcher()
             ? $user->sector->head()?->id ?? $user->id
             : $user->id;
@@ -62,8 +63,8 @@ class CreateTaskModal extends Component
             'name' => 'required|min:3|max:255',
             'userIds' => 'required|array|min:1',
             'userIds.*' => 'exists:users,id',
-            'deadline' => 'required|date',
-            'scoreId' => 'required|exists:scores,id',
+            'deadline' => 'required|date|after_or_equal:today',
+            'category' => ['required', Rule::in((new TaskService())->categoryValues($this->assignsSupportStaff(Auth::user())))],
             'files.*' => 'nullable|file|max:5000',
         ]);
 
@@ -87,7 +88,7 @@ class CreateTaskModal extends Component
                 'project_id' => null,
                 'type_id' => 1,
                 'priority_id' => 1,
-                'score_id' => $this->scoreId,
+                ...TaskService::categoryColumns($this->category),
                 'name' => $this->name,
                 'deadline' => $this->deadline,
                 'status' => 'Не прочитано',
@@ -118,7 +119,7 @@ class CreateTaskModal extends Component
             event(new TaskCreatedEvent($task));
         }
 
-        $this->reset(['name', 'deadline', 'scoreId', 'userIds', 'files', 'errorMsg']);
+        $this->reset(['name', 'deadline', 'category', 'userIds', 'files', 'errorMsg']);
         $this->creatorId = Auth::id();
 
         $this->dispatch('close-create-modal');
@@ -174,38 +175,13 @@ class CreateTaskModal extends Component
         }
     }
 
-    private function loadScoresGrouped($user): void
+    /**
+     * The director, deputies and the mailer also give tasks to support staff, so they get the
+     * support-staff categories as well.
+     */
+    private function assignsSupportStaff(User $user): bool
     {
-        $service = new TaskService();
-
-        if ($user->isDirector() || $user->isMailer() || $user->isDeputy()) {
-            $this->scoresGrouped = [
-                __('tasks.categories.researchers') => $service->scoresList()->map(fn ($s) => [
-                    'id' => $s->id, 'name' => $s->name, 'max_score' => $s->max_score,
-                ])->toArray(),
-                __('tasks.categories.hr') => $service->hrList()->map(fn ($s) => [
-                    'id' => $s->id, 'name' => $s->name, 'max_score' => $s->max_score,
-                ])->toArray(),
-                __('tasks.categories.accountant') => $service->accountantList()->map(fn ($s) => [
-                    'id' => $s->id, 'name' => $s->name, 'max_score' => $s->max_score,
-                ])->toArray(),
-                __('tasks.categories.lawyer') => $service->lawyerList()->map(fn ($s) => [
-                    'id' => $s->id, 'name' => $s->name, 'max_score' => $s->max_score,
-                ])->toArray(),
-                __('tasks.categories.steward') => $service->maintainerList()->map(fn ($s) => [
-                    'id' => $s->id, 'name' => $s->name, 'max_score' => $s->max_score,
-                ])->toArray(),
-                __('tasks.categories.ict') => $service->ictList()->map(fn ($s) => [
-                    'id' => $s->id, 'name' => $s->name, 'max_score' => $s->max_score,
-                ])->toArray(),
-            ];
-        } else {
-            $this->scoresGrouped = [
-                __('tasks.categories.default') => $service->scoresList()->map(fn ($s) => [
-                    'id' => $s->id, 'name' => $s->name, 'max_score' => $s->max_score,
-                ])->toArray(),
-            ];
-        }
+        return $user->isDirector() || $user->isMailer() || $user->isDeputy();
     }
 
     private function loadCreators($user): void

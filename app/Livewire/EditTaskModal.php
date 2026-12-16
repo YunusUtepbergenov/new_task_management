@@ -11,17 +11,18 @@ use App\Services\TaskService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\On;
 use Livewire\Component;
 
 class EditTaskModal extends Component
 {
-    public $taskId, $name, $deadline, $scoreId, $creatorId;
+    public $taskId, $name, $deadline, $category, $creatorId;
     public $userIds = [];
     public $errorMsg;
     public $filteredSectors = [];
     public $creators = [];
-    public $scoresGrouped = [];
+    public $categoryOptions = [];
 
     public function mount(): void
     {
@@ -64,19 +65,13 @@ class EditTaskModal extends Component
 
         $this->creators = $creatorsList->unique('id')->map(fn ($u) => ['id' => $u->id, 'name' => $u->name])->values()->toArray();
 
-        $this->scoresGrouped = [
-            'Категории' => (new TaskService())->scoresList()->map(fn ($s) => [
-                'id' => $s->id,
-                'name' => $s->name,
-                'max_score' => $s->max_score,
-            ])->toArray(),
-        ];
+        $this->categoryOptions = (new TaskService())->categoryOptions();
     }
 
     #[On('editTaskClicked')]
     public function loadTask(int $id): void
     {
-        $this->reset(['taskId', 'name', 'deadline', 'scoreId', 'creatorId', 'userIds', 'errorMsg']);
+        $this->reset(['taskId', 'name', 'deadline', 'category', 'creatorId', 'userIds', 'errorMsg']);
 
         $task = Task::find($id);
 
@@ -87,7 +82,7 @@ class EditTaskModal extends Component
 
         $this->taskId = $task->id;
         $this->name = $task->name;
-        $this->scoreId = $task->score_id;
+        $this->category = TaskService::categoryValue($task);
         $this->creatorId = $task->creator_id;
         $this->deadline = $task->extended_deadline
             ? Carbon::parse($task->extended_deadline)->format('Y-m-d')
@@ -104,7 +99,7 @@ class EditTaskModal extends Component
 
         $this->dispatch('show-edit-modal');
         $this->dispatch('edit-form-loaded', [
-            'scoreId' => $this->scoreId,
+            'category' => $this->category,
             'userIds' => $this->userIds,
             'creatorId' => $this->creatorId,
             'name' => $this->name,
@@ -114,15 +109,33 @@ class EditTaskModal extends Component
 
     public function taskUpdate(): void
     {
+        $baseTask = Task::findOrFail($this->taskId);
+        $currentCategory = TaskService::categoryValue($baseTask);
+        $allowedCategories = (new TaskService())->categoryValues();
+
+        if ($currentCategory !== null) {
+            $allowedCategories[] = $currentCategory;
+        }
+
         $this->validate([
             'name' => 'required|min:3|max:255',
             'userIds' => 'required|array|min:1',
             'userIds.*' => 'exists:users,id',
             'deadline' => 'required|date',
-            'scoreId' => 'required|exists:scores,id',
+            'category' => ['required', Rule::in($allowedCategories)],
         ]);
 
-        $baseTask = Task::findOrFail($this->taskId);
+        $categoryChanged = $this->category !== $currentCategory;
+        $categoryColumns = $categoryChanged
+            ? TaskService::categoryColumns($this->category)
+            : $baseTask->only(['kpi_category_id', 'score_id']);
+
+        if ($categoryChanged && $categoryColumns['score_id'] === null && $baseTask->total !== null) {
+            $this->addError('category', __('tasks.scored_task_category_locked'));
+
+            return;
+        }
+
         $groupId = $baseTask->group_id;
 
         $newDeadline = Carbon::parse($this->deadline);
@@ -152,7 +165,7 @@ class EditTaskModal extends Component
                     'creator_id' => $creatorId,
                     'user_id' => $userId,
                     'sector_id' => $user->sector_id,
-                    'score_id' => $this->scoreId,
+                    ...$categoryColumns,
                     'name' => $this->name,
                     'deadline' => $baseTask->deadline,
                     'extended_deadline' => $isExtended ? $newDeadline : null,
@@ -178,14 +191,13 @@ class EditTaskModal extends Component
             }
         } else {
             $oldName = $baseTask->name;
-            $oldScoreId = $baseTask->score_id;
 
             foreach ($groupTasks as $task) {
                 $user = User::findOrFail($task->user_id);
                 $task->update([
                     'creator_id' => $this->creatorId,
                     'sector_id' => $user->sector_id,
-                    'score_id' => $this->scoreId,
+                    ...$categoryColumns,
                     'name' => $this->name,
                     'extended_deadline' => $isExtended ? $newDeadline : null,
                     'status' => in_array($task->status, ['Ждет подтверждения', 'Выполнено'])
@@ -194,12 +206,12 @@ class EditTaskModal extends Component
                     'overdue' => 0,
                 ]);
 
-                if ($oldName !== $this->name || $oldScoreId != $this->scoreId) {
+                if ($oldName !== $this->name || $categoryChanged) {
                     $changes = [];
                     if ($oldName !== $this->name) {
                         $changes[] = 'название';
                     }
-                    if ($oldScoreId != $this->scoreId) {
+                    if ($categoryChanged) {
                         $changes[] = 'категория';
                     }
                     TaskLog::create([

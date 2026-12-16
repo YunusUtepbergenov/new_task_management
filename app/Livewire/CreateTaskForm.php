@@ -12,12 +12,13 @@ use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
+use Illuminate\Validation\Rule;
 use Livewire\Attributes\Computed;
 use Livewire\Component;
 
 class CreateTaskForm extends Component
 {
-    public $task_score = null;
+    public ?string $task_category = null;
     public $task_name;
     public $deadline;
     public $task_employee = [];
@@ -39,19 +40,22 @@ class CreateTaskForm extends Component
         return $sectors;
     }
 
+    /**
+     * @return array<string, list<array{value: string, name: string, max_score: ?int}>>
+     */
     #[Computed]
-    public function scoresGrouped(): array
+    public function categoryOptions(): array
     {
-        return ['Категории' => (new TaskService())->scoresList()];
+        return (new TaskService())->categoryOptions();
     }
 
     public function taskStore(): void
     {
         $this->validate([
             'task_name' => 'required|string|max:255',
-            'task_score' => 'required|integer',
+            'task_category' => ['required', Rule::in((new TaskService())->categoryValues())],
             'task_employee' => 'required|array|min:1',
-            'deadline' => $this->is_repeating ? 'nullable' : 'required|date',
+            'deadline' => $this->is_repeating ? 'nullable' : 'required|date|after_or_equal:today',
             'repeat_type' => $this->is_repeating ? 'required|in:weekly,monthly,quarterly' : 'nullable',
             'repeat_day' => $this->is_repeating ? 'required|integer|min:1|max:31' : 'nullable',
         ]);
@@ -94,7 +98,7 @@ class CreateTaskForm extends Component
                     'project_id' => null,
                     'type_id' => 1,
                     'priority_id' => 1,
-                    'score_id' => $this->task_score,
+                    ...TaskService::categoryColumns($this->task_category),
                     'name' => $this->task_name,
                     'description' => null,
                     'deadline' => $deadline,
@@ -120,7 +124,7 @@ class CreateTaskForm extends Component
         }
 
         $this->reset([
-            'task_score', 'task_name', 'task_employee',
+            'task_category', 'task_name', 'task_employee',
             'deadline', 'task_plan', 'is_repeating',
             'repeat_type', 'repeat_day',
         ]);

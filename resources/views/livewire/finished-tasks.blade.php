@@ -39,7 +39,7 @@
                                 <td>{{ $task->user->name ?? '-' }}</td>
                                 <td>{{ $task->extended_deadline ?? $task->deadline }}</td>
                                 <td>{{ $task->score->name ?? '-' }}</td>
-                                <td>{{$task->total}}/{{$task->score->max_score ?? '-' }}</td>
+                                <td>{{$task->total}}/{{ $task->maxScore() ?? '-' }}</td>
                             </tr>
                         @empty
                             <tr><td colspan="6">{{ __('tasks.no_completed_tasks') }}</td></tr>

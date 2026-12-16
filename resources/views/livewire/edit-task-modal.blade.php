@@ -25,16 +25,16 @@
                         <div class="form-group mb-3" wire:ignore>
                             <select class="form-control select2" id="edit_score">
                                 <option value="" disabled selected>{{ __('tasks.select') }}</option>
-                                @foreach ($scoresGrouped as $group => $items)
+                                @foreach ($categoryOptions as $group => $options)
                                     <optgroup label="{{ $group }}">
-                                        @foreach ($items as $type)
-                                            <option value="{{ $type['id'] }}">{{ $type['name'] }} ({{ __('tasks.max') }} {{ $type['max_score'] }})</option>
+                                        @foreach ($options as $option)
+                                            <option value="{{ $option['value'] }}">{{ $option['name'] }}</option>
                                         @endforeach
                                     </optgroup>
                                 @endforeach
                             </select>
                         </div>
-                        @error('scoreId')
+                        @error('category')
                             <div class="text-danger mb-2">{{ $message }}</div>
                         @enderror
 
@@ -123,7 +123,7 @@
                 }
                 $score.select2({ dropdownParent: $modal, width: '100%' });
                 $score.off('change.editScore').on('change.editScore', function () {
-                    $wire.$set('scoreId', $(this).val());
+                    $wire.$set('category', $(this).val());
                 });
             }
 
@@ -163,8 +163,8 @@
             const $users = $('#edit_users');
             const $creator = $('#edit_creator');
 
-            if ($score.length && data.scoreId) {
-                $score.val(data.scoreId).trigger('change.select2');
+            if ($score.length && data.category) {
+                $score.val(data.category).trigger('change.select2');
             }
             if ($users.length && data.userIds) {
                 orderedEditUserIds = data.userIds.map(String);

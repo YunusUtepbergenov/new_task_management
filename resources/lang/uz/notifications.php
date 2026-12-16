@@ -43,6 +43,7 @@ return [
     'log_task_edited' => 'Вазифа ўзгартирилди:',
     'log_name' => 'номи',
     'log_category' => 'тоифа',
+    'log_kpi_remapped' => 'Тоифа KPI 2026 методикасига ўтказилди:',
 
     // Validation errors
     'enter_score_for' => 'Фойдаланувчи учун балл киритинг:',

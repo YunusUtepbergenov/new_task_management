@@ -19,7 +19,7 @@ class WeeklyTasksExport implements FromView
 
     public function view(): View
     {
-        $rawTasks = Task::with(['user', 'sector', 'score'])
+        $rawTasks = Task::with(['user', 'sector', 'score', 'kpiCategory'])
             ->whereRaw('COALESCE(extended_deadline, deadline) BETWEEN ? AND ?', [$this->start, $this->end])
             ->where('for_protocol', true)
             ->get()
@@ -31,7 +31,7 @@ class WeeklyTasksExport implements FromView
 
         foreach ($rawTasks as $group) {
             $main = $group->first();
-            $scoreName = $main->score->name ?? 'Без категории';
+            $scoreName = $main->categoryName() ?? 'Без категории';
             $responsibles = $group->pluck('user')->filter()->map(fn ($u) => $u->short_name)->unique()->join(', ');
 
             $main->merged_responsibles = $responsibles;

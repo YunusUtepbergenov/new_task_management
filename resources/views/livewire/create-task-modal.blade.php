@@ -25,16 +25,16 @@
                         <div class="form-group mb-3" wire:ignore>
                             <select class="form-control select2" id="create_score">
                                 <option value="" disabled selected>{{ __('tasks.select') }}</option>
-                                @foreach ($scoresGrouped as $group => $items)
+                                @foreach ($categoryOptions as $group => $options)
                                     <optgroup label="{{ $group }}">
-                                        @foreach ($items as $type)
-                                            <option value="{{ $type['id'] }}">{{ $type['name'] }} ({{ __('tasks.max') }} {{ $type['max_score'] }})</option>
+                                        @foreach ($options as $option)
+                                            <option value="{{ $option['value'] }}">{{ $option['name'] }}{{ isset($option['max_score']) ? ' (' . __('tasks.max') . ' ' . $option['max_score'] . ')' : '' }}</option>
                                         @endforeach
                                     </optgroup>
                                 @endforeach
                             </select>
                         </div>
-                        @error('scoreId')
+                        @error('category')
                             <div class="text-danger mb-2">{{ $message }}</div>
                         @enderror
 
@@ -163,7 +163,7 @@
                 }
                 $score.select2({ dropdownParent: $modal, width: '100%' });
                 $score.off('change.createScore').on('change.createScore', function () {
-                    $wire.$set('scoreId', $(this).val());
+                    $wire.$set('category', $(this).val());
                 });
             }
 

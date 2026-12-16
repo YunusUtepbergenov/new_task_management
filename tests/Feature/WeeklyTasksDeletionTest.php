@@ -7,11 +7,19 @@ use App\Models\Task;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Livewire\Livewire;
+use Livewire\LivewireManager;
 use Tests\TestCase;
 
 class WeeklyTasksDeletionTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        app(LivewireManager::class)->withoutLazyLoading();
+    }
 
     private function createTask(User $creator, string $status = 'Ждет подтверждения'): Task
     {

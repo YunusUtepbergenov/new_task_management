@@ -7,10 +7,10 @@
                     this.$nextTick(() => {
                         if (!window.jQuery || !jQuery.fn.select2) return;
 
-                        const $score = jQuery('#ctf_task_score');
+                        const $score = jQuery('#ctf_task_category');
                         if ($score.length) {
                             $score.select2({ width: '100%' });
-                            $score.on('change', () => this.$wire.set('task_score', $score.val()));
+                            $score.on('change', () => this.$wire.set('task_category', $score.val()));
                         }
 
                         const $emp = jQuery('#ctf_task_employee');
@@ -41,19 +41,21 @@
         >
             <div class="task-group">
                 <div class="row">
-                    <div class="form-group col-lg-2" wire:ignore>
+                    <div class="form-group col-lg-2">
                         <label>{{ __('tasks.category') }}</label>
-                        <select class="form-control" id="ctf_task_score">
-                            <option value="" disabled selected>{{ __('tasks.select') }}</option>
-                            @foreach ($this->scoresGrouped as $group => $items)
-                                <optgroup label="{{ $group }}">
-                                    @foreach ($items as $type)
-                                        <option value="{{ $type->id }}">{{ $type->name }} ({{ __('tasks.max') }} {{ $type->max_score }})</option>
-                                    @endforeach
-                                </optgroup>
-                            @endforeach
-                        </select>
-                        @error('task_score')
+                        <div wire:ignore>
+                            <select class="form-control" id="ctf_task_category">
+                                <option value="" disabled selected>{{ __('tasks.select') }}</option>
+                                @foreach ($this->categoryOptions as $group => $options)
+                                    <optgroup label="{{ $group }}">
+                                        @foreach ($options as $option)
+                                            <option value="{{ $option['value'] }}">{{ $option['name'] }}</option>
+                                        @endforeach
+                                    </optgroup>
+                                @endforeach
+                            </select>
+                        </div>
+                        @error('task_category')
                             <div class="text-danger">{{ $message }}</div>
                         @enderror
                     </div>

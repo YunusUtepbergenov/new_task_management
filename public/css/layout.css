@@ -2534,6 +2534,108 @@ body.dark-mode .card-header .italic {
     min-width: 280px;
 }
 
+/* Subcategories of a 2026 methodology task with their maximum points, a guide under its score */
+.vm-score-guide {
+    margin-top: 12px;
+    padding: 14px 16px 6px;
+    background: #f8fafc;
+    border: 1px solid var(--border-color);
+    border-radius: 10px;
+}
+
+.vm-score-guide-head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.vm-score-guide-title {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--text-primary);
+}
+
+.vm-score-guide-title .fa {
+    color: var(--sidebar-active-bg);
+}
+
+.vm-score-guide-column {
+    font-size: 11px;
+    font-weight: 600;
+    letter-spacing: 0.04em;
+    text-transform: uppercase;
+    color: var(--text-secondary);
+    white-space: nowrap;
+}
+
+.vm-score-guide-hint {
+    margin-top: 2px;
+    font-size: 12px;
+    color: var(--text-secondary);
+}
+
+.vm-score-guide-list {
+    margin: 10px 0 0;
+    padding: 0;
+    list-style: none;
+}
+
+.vm-score-guide-item {
+    display: grid;
+    grid-template-columns: 36px minmax(0, 1fr) auto;
+    align-items: baseline;
+    gap: 10px;
+    padding: 8px 0;
+    border-top: 1px solid var(--border-color);
+}
+
+.vm-score-guide-code {
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    color: var(--text-secondary);
+}
+
+.vm-score-guide-name {
+    font-size: 13px;
+    line-height: 1.4;
+    color: var(--text-primary);
+}
+
+.vm-score-guide-max {
+    min-width: 34px;
+    padding: 1px 8px;
+    border-radius: 999px;
+    background: rgba(59, 130, 246, 0.1);
+    color: var(--sidebar-active-bg);
+    font-size: 12px;
+    font-weight: 600;
+    font-variant-numeric: tabular-nums;
+    text-align: center;
+}
+
+.vm-score-guide-code,
+.vm-score-guide-name,
+.vm-score-guide-max {
+    transition: opacity 0.15s, color 0.15s, background 0.15s;
+}
+
+.vm-score-guide-item--over .vm-score-guide-code,
+.vm-score-guide-item--over .vm-score-guide-name {
+    opacity: 0.4;
+}
+
+.vm-score-guide-item--over .vm-score-guide-max {
+    background: transparent;
+    color: var(--text-secondary);
+    text-decoration: line-through;
+    opacity: 0.6;
+}
+
 /* Response form row */
 .vm-response-row {
     display: flex;
@@ -2782,6 +2884,19 @@ body.dark-mode .vm-score-input {
 
 body.dark-mode .vm-score-input:focus {
     border-color: var(--sidebar-active-bg) !important;
+}
+
+body.dark-mode .vm-score-guide {
+    background: #162032;
+    border-color: #334155;
+}
+
+body.dark-mode .vm-score-guide-max {
+    background: rgba(59, 130, 246, 0.18);
+}
+
+body.dark-mode .vm-score-guide-item--over .vm-score-guide-max {
+    background: transparent;
 }
 
 body.dark-mode .vm-meta-field {

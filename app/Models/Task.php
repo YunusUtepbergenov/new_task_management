@@ -2,8 +2,11 @@
 
 namespace App\Models;
 
+use App\Services\TaskService;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Support\Str;
 
 class Task extends Model
@@ -18,6 +21,7 @@ class Task extends Model
         'type_id',
         'priority_id',
         'score_id',
+        'kpi_category_id',
         'name',
         'description',
         'deadline',
@@ -29,6 +33,19 @@ class Task extends Model
         'for_protocol',
         'group_id',
     ];
+
+    /**
+     * A task that gets an item also gets the item's 2026 methodology category, or none for an
+     * item outside the methodology, so the two never disagree.
+     */
+    protected static function booted(): void
+    {
+        static::saving(function (Task $task): void {
+            if ($task->score_id !== null && $task->isDirty('score_id')) {
+                $task->kpi_category_id = TaskService::cachedScores()->firstWhere('id', $task->score_id)?->kpi_category_id;
+            }
+        });
+    }
 
     public function sector(){
         return $this->belongsTo(Sector::class);
@@ -60,6 +77,60 @@ class Task extends Model
 
     public function score(){
         return $this->belongsTo(Scores::class);
+    }
+
+    /**
+     * The 2026 methodology category the task was created under. Its item, the subcategory,
+     * stays empty until it is assigned: the head only sees the subcategories when scoring.
+     */
+    public function kpiCategory(): BelongsTo
+    {
+        return $this->belongsTo(KpiCategory::class);
+    }
+
+    /**
+     * The category to show for the task: its item once it has one, otherwise its 2026
+     * methodology category.
+     */
+    public function categoryName(): ?string
+    {
+        return $this->score?->name ?? $this->kpiCategory?->name;
+    }
+
+    /**
+     * The range the task's score must fall in: its item's, or, while a 2026 methodology task
+     * has no subcategory, the widest range among its category's subcategories.
+     *
+     * @return array{min: int, max: ?int}|null
+     */
+    public function scoreRange(): ?array
+    {
+        $items = $this->scoringItems();
+
+        return $items->isEmpty() ? null : ['min' => $items->min('min_score'), 'max' => $items->max('max_score')];
+    }
+
+    /**
+     * The most the task can be scored, shown next to its score.
+     */
+    public function maxScore(): ?int
+    {
+        return $this->scoringItems()->max('max_score');
+    }
+
+    /**
+     * The items the task's score is limited by: its own item, or, while a 2026 methodology task
+     * has no subcategory, every subcategory of its category.
+     */
+    private function scoringItems(): Collection
+    {
+        if ($this->score) {
+            return new Collection([$this->score]);
+        }
+
+        return $this->kpi_category_id
+            ? (new TaskService())->subcategoriesOf($this->kpi_category_id)
+            : new Collection();
     }
 
     public function priority(){

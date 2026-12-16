@@ -194,7 +194,7 @@ class User extends Authenticatable
         $results = Task::where('user_id', $this->id)
             ->where('status', 'Выполнено')
             ->whereBetween('deadline', [$startDate, $endDate])
-            ->whereNotNull('score_id')
+            ->whereNotNull('total')
             ->selectRaw('score_id, SUM(total) as cat_score')
             ->groupBy('score_id')
             ->pluck('cat_score', 'score_id');

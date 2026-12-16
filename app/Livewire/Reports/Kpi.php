@@ -56,7 +56,7 @@ class Kpi extends Component
         $stats = Task::whereIn('user_id', $users->pluck('id'))
             ->where('status', 'Выполнено')
             ->whereBetween('deadline', [$this->startDate, $this->endDate])
-            ->whereNotNull('score_id')
+            ->whereNotNull('total')
             ->selectRaw('user_id, score_id, SUM(total) as cat_score')
             ->groupBy('user_id', 'score_id')
             ->get()

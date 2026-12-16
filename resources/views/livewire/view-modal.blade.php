@@ -72,12 +72,13 @@
                             </div>
                             <div class="vm-meta-field">
                                 <span class="vm-meta-label">{{ __('tasks.category_label') }}</span>
-                                <span class="vm-meta-value">{{ ($task->score) ? $task->score->name : '—' }}</span>
+                                <span class="vm-meta-value">{{ $task->categoryName() ?? '—' }}</span>
                             </div>
-                            @if ($task->status == 'Выполнено' && isset($task->score))
+                            @php $scoreRange = $task->scoreRange(); @endphp
+                            @if ($task->status == 'Выполнено' && isset($scoreRange))
                                 <div class="vm-meta-field">
                                     <span class="vm-meta-label">{{ __('tasks.score_label') }}</span>
-                                    <span class="vm-meta-value">{{ $task->total }}/{{ $task->score->max_score }}</span>
+                                    <span class="vm-meta-value">{{ $task->total }}/{{ $scoreRange['max'] }}</span>
                                 </div>
                             @endif
                         </div>
@@ -225,10 +226,18 @@
                         @php
                             $evalMode = $task->group_id
                                 && $task->status == 'Ждет подтверждения'
-                                && isset($task->score)
+                                && isset($scoreRange)
+                                && Gate::allows('evaluate', $task);
+                            $showsSubcategories = $task->kpi_category_id
+                                && !$task->score_id
+                                && $task->status == 'Ждет подтверждения'
                                 && Gate::allows('evaluate', $task);
                         @endphp
-                        <div class="vm-section">
+                        {{-- "entered" is the score typed so far, the sum of the members' scores for a group task --}}
+                        <div class="vm-section"
+                             wire:key="responsible-users-{{ $task->id }}"
+                             x-data="{ entered: 0 }"
+                             x-on:input="entered = [...$root.querySelectorAll('.vm-score-input')].reduce((sum, input) => sum + (parseFloat(input.value) || 0), 0)">
                             <div class="vm-section-header">
                                 <i class="fa fa-users"></i>
                                 <span class="vm-section-title">{{ __('tasks.responsible_users') }}</span>
@@ -241,20 +250,21 @@
                                             <span class="vm-user-name">{{ $ct->user->short_name }}</span>
                                             <span class="vm-user-role">{{ $ct->user->role->name }}</span>
                                         </div>
-                                        @if ($task->status == 'Выполнено' && isset($ct->score))
-                                            <span class="vm-user-role" style="margin-left: auto; font-weight: 600;">{{ $ct->total }}/{{ $ct->score->max_score }}</span>
+                                        @php $memberRange = $ct->scoreRange(); @endphp
+                                        @if ($task->status == 'Выполнено' && isset($memberRange))
+                                            <span class="vm-user-role" style="margin-left: auto; font-weight: 600;">{{ $ct->total }}/{{ $memberRange['max'] }}</span>
                                         @endif
                                         @can('evaluate', $task)
-                                            @if ($task->status == 'Ждет подтверждения' && $task->group_id && isset($ct->score))
+                                            @if ($task->status == 'Ждет подтверждения' && $task->group_id && isset($memberRange))
                                                 <div class="vm-score-wrap" x-data="{ scoreErr: '' }">
-                                                    <label style="font-size: 11px; font-weight: 600; color: var(--text-secondary);">{{ __('tasks.score_input') }} {{ $ct->score->max_score }})</label>
+                                                    <label style="font-size: 11px; font-weight: 600; color: var(--text-secondary);">{{ __('tasks.score_input') }} {{ $memberRange['max'] }})</label>
                                                     <input type="number"
                                                         class="vm-score-input"
                                                         wire:model="groupScores.{{ $ct->id }}"
                                                         placeholder="0"
-                                                        min="{{ $ct->score->min_score }}"
-                                                        max="{{ $ct->score->max_score }}"
-                                                        x-on:input="scoreErr = (parseFloat($event.target.value) > {{ $ct->score->max_score }} || parseFloat($event.target.value) < {{ $ct->score->min_score }}) ? 'от {{ $ct->score->min_score }} до {{ $ct->score->max_score }}' : ''">
+                                                        min="{{ $memberRange['min'] }}"
+                                                        max="{{ $memberRange['max'] }}"
+                                                        x-on:input="scoreErr = (parseFloat($event.target.value) > {{ $memberRange['max'] }} || parseFloat($event.target.value) < {{ $memberRange['min'] }}) ? 'от {{ $memberRange['min'] }} до {{ $memberRange['max'] }}' : ''">
                                                     <span class="vm-score-error" x-show="scoreErr" x-text="scoreErr" x-cloak></span>
                                                 </div>
                                             @endif
@@ -269,15 +279,15 @@
                                         </div>
                                         {{-- Single task score input --}}
                                         @can('evaluate', $task)
-                                            @if ($task->status == 'Ждет подтверждения' && !$task->group_id && isset($task->score))
+                                            @if ($task->status == 'Ждет подтверждения' && !$task->group_id && isset($scoreRange))
                                                 <div class="vm-score-wrap" x-data="{ scoreErr: '' }" style="margin-left: auto;">
-                                                    <label style="font-size: 11px; font-weight: 600; color: var(--text-secondary);">{{ __('tasks.score_input') }} {{ $task->score->max_score }})</label>
+                                                    <label style="font-size: 11px; font-weight: 600; color: var(--text-secondary);">{{ __('tasks.score_input') }} {{ $scoreRange['max'] }})</label>
                                                     <input type="number" class="vm-score-input"
                                                         wire:model="taskScore"
                                                         placeholder="0"
-                                                        min="{{ $task->score->min_score }}"
-                                                        max="{{ $task->score->max_score }}"
-                                                        x-on:input="scoreErr = (parseFloat($event.target.value) > {{ $task->score->max_score }} || parseFloat($event.target.value) < {{ $task->score->min_score }}) ? 'от {{ $task->score->min_score }} до {{ $task->score->max_score }}' : ''">
+                                                        min="{{ $scoreRange['min'] }}"
+                                                        max="{{ $scoreRange['max'] }}"
+                                                        x-on:input="scoreErr = (parseFloat($event.target.value) > {{ $scoreRange['max'] }} || parseFloat($event.target.value) < {{ $scoreRange['min'] }}) ? 'от {{ $scoreRange['min'] }} до {{ $scoreRange['max'] }}' : ''">
                                                     <span class="vm-score-error" x-show="scoreErr" x-text="scoreErr" x-cloak></span>
                                                 </div>
                                             @endif
@@ -289,6 +299,32 @@
                             @isset($errorMsg)
                                 <div class="text-danger mt-2" style="font-size: 13px;">{{ $errorMsg }}</div>
                             @endisset
+
+                            {{-- The category's subcategories with their maximum points, a guide for the score:
+                                 the head doesn't pick one. Those the typed score exceeds fade out. --}}
+                            @if ($showsSubcategories)
+                                <div class="vm-score-guide">
+                                    <div class="vm-score-guide-head">
+                                        <span class="vm-score-guide-title">
+                                            <i class="fa fa-info-circle"></i>
+                                            {{ __('tasks.subcategories') }}
+                                        </span>
+                                        <span class="vm-score-guide-column">{{ __('tasks.max_points') }}</span>
+                                    </div>
+                                    <div class="vm-score-guide-hint">{{ __('tasks.subcategories_hint') }}</div>
+                                    <ul class="vm-score-guide-list">
+                                        @foreach ($this->subcategories as $subcategory)
+                                            <li class="vm-score-guide-item"
+                                                wire:key="subcategory-{{ $subcategory->id }}"
+                                                x-bind:class="{ 'vm-score-guide-item--over': entered > {{ $subcategory->max_score }} }">
+                                                <span class="vm-score-guide-code">{{ $subcategory->code }}</span>
+                                                <span class="vm-score-guide-name">{{ Str::chopStart($subcategory->name, $subcategory->code . '. ') }}</span>
+                                                <span class="vm-score-guide-max">{{ $subcategory->max_score }}</span>
+                                            </li>
+                                        @endforeach
+                                    </ul>
+                                </div>
+                            @endif
                         </div>
 
                         {{-- History / Logs --}}
@@ -313,6 +349,7 @@
                                                     'resubmitted' => 'fa-undo',
                                                     'users_changed' => 'fa-users',
                                                     'status_changed' => 'fa-exchange',
+                                                    'kpi_remapped' => 'fa-random',
                                                     default => 'fa-circle',
                                                 } }}"></i>
                                             </div>

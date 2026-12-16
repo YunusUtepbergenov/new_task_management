@@ -32,7 +32,7 @@
                 <tr>
                     <td width="5" style="font-family:Calibri; border:1px solid #000;font-size: 12px;">{{ $i++ }}</td>
                     <td width="100" style="border:1px solid #000; font-family:Cambria;font-size: 12px;">{{ $task->name }}</td>
-                    <td width="50" style="font-family:Cambria;border:1px solid #000;font-size: 12px;">{{ $task->score->name }}</td>
+                    <td width="50" style="font-family:Cambria;border:1px solid #000;font-size: 12px;">{{ $task->categoryName() }}</td>
                     <td width="50" style="font-family:Cambria;border:1px solid #000;font-size: 12px;">{{ $task->merged_responsibles }}</td>
                 </tr>
             @endforeach

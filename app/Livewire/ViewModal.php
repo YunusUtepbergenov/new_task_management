@@ -11,6 +11,8 @@ use App\Models\Response;
 use App\Models\Task;
 use App\Models\TaskLog;
 use App\Models\User;
+use App\Services\TaskService;
+use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
@@ -33,7 +35,7 @@ class ViewModal extends Component
     public $groupScores = [];
     public $logs = [];
 
-    private const TASK_EAGER_LOAD = ['user', 'comments', 'files', 'score', 'logs'];
+    private const TASK_EAGER_LOAD = ['user', 'comments', 'files', 'score', 'kpiCategory', 'logs'];
 
     #[Computed]
     public function task(): ?Task
@@ -43,6 +45,18 @@ class ViewModal extends Component
         }
 
         return Task::with(self::TASK_EAGER_LOAD)->find($this->taskId);
+    }
+
+    /**
+     * The subcategories of a 2026 methodology task's category, listed as a note under its score
+     * for the head to judge by; the head doesn't pick one.
+     */
+    #[Computed]
+    public function subcategories(): Collection
+    {
+        $categoryId = $this->task?->kpi_category_id;
+
+        return $categoryId ? (new TaskService())->subcategoriesOf($categoryId) : new Collection();
     }
 
     public function mount(): void
@@ -182,6 +196,7 @@ class ViewModal extends Component
     {
         $this->errorMsg = null;
         $task = Task::with('score')->findOrFail($id);
+        $range = $task->scoreRange();
 
         if ($task->group_id) {
             $groupTasks = Task::where('group_id', $task->group_id)
@@ -198,10 +213,12 @@ class ViewModal extends Component
                     return;
                 }
 
-                if ($groupTask->score) {
-                    if ($scoreValue < $groupTask->score->min_score || $scoreValue > $groupTask->score->max_score) {
+                $memberRange = $groupTask->scoreRange();
+
+                if ($memberRange) {
+                    if ($scoreValue < $memberRange['min'] || $scoreValue > $memberRange['max']) {
                         $this->errorMsg = __('notifications.score_for') . ' ' . $groupTask->user->name . ' ' . __('notifications.must_be_between') . ' ' .
-                            $groupTask->score->min_score . ' и ' . $groupTask->score->max_score;
+                            $memberRange['min'] . ' и ' . $memberRange['max'];
                         return;
                     }
                 }
@@ -209,8 +226,8 @@ class ViewModal extends Component
                 $totalGroupScore += floatval($scoreValue);
             }
 
-            if ($task->score && $totalGroupScore > $task->score->max_score) {
-                $this->errorMsg = __('notifications.sum_exceeds') . ' (' . $totalGroupScore . ') ' . __('notifications.exceeds_max') . ' (' . $task->score->max_score . ').';
+            if ($range && $totalGroupScore > $range['max']) {
+                $this->errorMsg = __('notifications.sum_exceeds') . ' (' . $totalGroupScore . ') ' . __('notifications.exceeds_max') . ' (' . $range['max'] . ').';
                 return;
             }
 
@@ -221,6 +238,7 @@ class ViewModal extends Component
                     $groupTask->update([
                         'status' => 'Выполнено',
                         'total' => floatval($this->groupScores[$groupTask->id]),
+                        ...$this->onlySubcategory($groupTask),
                     ]);
                     TaskLog::create([
                         'task_id' => $groupTask->id,
@@ -235,25 +253,26 @@ class ViewModal extends Component
                 event(new TaskConfirmedEvent($groupTask));
             }
         } else {
-            if ($task->score) {
+            if ($range) {
                 if (!isset($this->taskScore) ||
-                    floatval($this->taskScore) < $task->score->min_score ||
-                    floatval($this->taskScore) > $task->score->max_score) {
+                    floatval($this->taskScore) < $range['min'] ||
+                    floatval($this->taskScore) > $range['max']) {
                     $this->errorMsg = __('notifications.score_between') . ' ' .
-                        $task->score->min_score . ' и ' . $task->score->max_score;
+                        $range['min'] . ' и ' . $range['max'];
                     return;
                 }
             }
 
             $task->update([
                 'status' => 'Выполнено',
-                'total' => $task->score ? floatval($this->taskScore) : null,
+                'total' => $range ? floatval($this->taskScore) : null,
+                ...$this->onlySubcategory($task),
             ]);
             TaskLog::create([
                 'task_id' => $task->id,
                 'user_id' => Auth::id(),
                 'action' => 'confirmed',
-                'description' => __('notifications.task_confirmed') . ($task->score ? '. ' . __('notifications.task_confirmed_score') . ' ' . $this->taskScore : ''),
+                'description' => __('notifications.task_confirmed') . ($range ? '. ' . __('notifications.task_confirmed_score') . ' ' . $this->taskScore : ''),
             ]);
             event(new TaskConfirmedEvent($task));
         }
@@ -344,6 +363,24 @@ class ViewModal extends Component
         return view('livewire.view-modal', [
             'task' => $this->task,
         ]);
+    }
+
+    /**
+     * The subcategory a 2026 methodology task without one gets when it is scored, if its
+     * category has only one, so there is nothing to choose. Any other stays empty until it is
+     * assigned.
+     *
+     * @return array{score_id?: int}
+     */
+    private function onlySubcategory(Task $task): array
+    {
+        if ($task->score_id || !$task->kpi_category_id) {
+            return [];
+        }
+
+        $subcategories = (new TaskService())->subcategoriesOf($task->kpi_category_id);
+
+        return $subcategories->count() === 1 ? ['score_id' => $subcategories->first()->id] : [];
     }
 
     private function refreshTask(): void

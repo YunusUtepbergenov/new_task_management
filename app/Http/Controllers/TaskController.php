@@ -13,7 +13,9 @@ use App\Models\TelegramDb;
 use App\Models\User;
 use App\Traits\DownloadsPrivateFiles;
 use Carbon\Carbon;
+use Illuminate\Database\Query\Builder;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Storage;
 use Maatwebsite\Excel\Facades\Excel;
 use Illuminate\Support\Facades\Http;
@@ -36,7 +38,8 @@ class TaskController extends Controller
     {
         $request->validate([
             'name' => 'required|min:3|max:255',
-            'deadline' => 'required|date_format:Y-m-d',
+            'deadline' => 'required|date_format:Y-m-d|after_or_equal:today',
+            'score_id' => ['required', Rule::exists('scores', 'id')->where('is_active', true)],
             'file.*' => 'nullable|file|max:5000'
         ]);
 
@@ -95,14 +98,18 @@ class TaskController extends Controller
 
     public function update(Request $request)
     {
+        $baseTask = Task::findOrFail($request->id);
+
         $request->validate([
             'name' => 'required|min:3|max:255',
             'user_ids' => 'required|array|min:1',
             'user_ids.*' => 'exists:users,id',
+            'score_id' => ['required', Rule::exists('scores', 'id')->where(
+                fn (Builder $query) => $query->where('is_active', true)->orWhere('id', $baseTask->score_id)
+            )],
             'file.*' => 'nullable|file|max:5000',
         ]);
 
-        $baseTask = Task::findOrFail($request->id);
         $groupId = $baseTask->group_id;
 
         $newDeadline = Carbon::parse($request->deadline);
@@ -361,7 +368,7 @@ class TaskController extends Controller
             'tasks.*.name' => 'required|string|max:255',
             'tasks.*.deadline' => 'required|date|after_or_equal:today',
             'tasks.*.workers' => 'required|array|min:1',
-            'tasks.*.task_score' => 'exists:scores,id',
+            'tasks.*.task_score' => [Rule::exists('scores', 'id')->where('is_active', true)],
         ]);
 
         foreach ($request->tasks as $taskData) {

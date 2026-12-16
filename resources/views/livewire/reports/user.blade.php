@@ -52,8 +52,8 @@
                                                     <input type="number"
                                                         wire:model="editedScores.{{ $task->id }}"
                                                         min="0"
-                                                        max="{{ $task->score->max_score }}"
-                                                        placeholder="{{ (isset($task->total)) ? $task->total.'/'.$task->score->max_score : '' }}"
+                                                        max="{{ $task->maxScore() }}"
+                                                        placeholder="{{ (isset($task->total)) ? $task->total.'/'.$task->maxScore() : '' }}"
                                                         class="form-control form-control-sm"
                                                         style="width: 70px; margin-right: 5px;">
                                                     <button class="btn btn-sm btn-primary"
@@ -63,7 +63,7 @@
                                                     <div class="text-danger small">{{ $message }}</div>
                                                 @enderror
                                             @else
-                                                {{ (isset($task->total)) ? $task->total.'/'.$task->score->max_score : '' }}
+                                                {{ (isset($task->total)) ? $task->total.'/'.$task->maxScore() : '' }}
                                         @endif
                                     </td>
                                     

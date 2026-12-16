@@ -16,13 +16,13 @@ class User extends Component
     public function saveScore($taskId)
     {
         $task = Task::with('score')->find($taskId);
+        $max = $task?->maxScore();
 
-        if (!$task || !$task->score) {
+        if ($max === null) {
             return;
         }
 
         $score = isset($this->editedScores[$taskId]) ? (int) $this->editedScores[$taskId] : null;
-        $max = $task->score->max_score;
 
         if (is_null($score)) {
             $this->addError("editedScores.$taskId", "Score is required.");

@@ -43,6 +43,7 @@ return [
     'log_task_edited' => 'Задача изменена:',
     'log_name' => 'название',
     'log_category' => 'категория',
+    'log_kpi_remapped' => 'Категория переведена на методику KPI 2026:',
 
     // Validation errors
     'enter_score_for' => 'Введите балл для пользователя:',
