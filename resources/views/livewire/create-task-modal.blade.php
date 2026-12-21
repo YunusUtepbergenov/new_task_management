@@ -155,7 +155,7 @@
                 if ($score.hasClass('select2-hidden-accessible')) {
                     $score.select2('destroy');
                 }
-                $score.select2({ dropdownParent: $modal, width: '100%', matcher: window.taskCategoryMatcher });
+                $score.select2({ ...window.taskCategorySelect2, dropdownParent: $modal, width: '100%' });
                 $score.off('change.createScore').on('change.createScore', function () {
                     $wire.$set('category', $(this).val());
                 });

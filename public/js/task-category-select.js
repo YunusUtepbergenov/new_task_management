@@ -28,3 +28,12 @@ window.taskCategoryMatcher = function (params, data) {
 
     return containsEveryWord(data.text) ? data : null;
 };
+
+/**
+ * The select2 options the task category selects share: the search above, and the class that
+ * gives their dropdown the wide list in a smaller font (layout.css).
+ */
+window.taskCategorySelect2 = {
+    matcher: window.taskCategoryMatcher,
+    dropdownCssClass: 'task-category-dropdown',
+};

@@ -1517,34 +1517,36 @@ body.dark-mode .page-header .nav-tabs-bottom .nav-link:hover {
     box-shadow: 0 0 0 2px rgba(59, 130, 246, 0.1) !important;
 }
 
-/* The task category list opens wider and taller than its column, in a smaller font, so a
-   subcategory's name fits on one line and more of them show at once. The dropdown opens inside
-   .task-category-field; the rules name its select2 container to outrank, and !important to beat,
-   the global "Select2 Dropdown Overrides" further down. */
-.task-category-field {
-    position: relative;
-}
-
-.task-category-field .select2-container--default .select2-dropdown {
+/* The task category lists (the ordered page's form and the create task window) open wider and
+   taller than their field, in a smaller font, so a subcategory's name fits on one line and more
+   of them show at once. select2 marks their dropdown .task-category-dropdown; the rules name its
+   container to outrank, and !important to beat, the global "Select2 Dropdown Overrides" below. */
+.select2-container--default .select2-dropdown.task-category-dropdown {
     min-width: min(840px, calc(100vw - 48px)) !important;
 }
 
-.task-category-field .select2-container--default .select2-results > .select2-results__options {
+/* In the create task window (620px wide, centred) the list starts 24px inside the window, so it
+   gets at most the room from there to the screen's right edge. */
+#create_task .select2-container--default .select2-dropdown.task-category-dropdown {
+    min-width: min(840px, calc(50vw + 270px), calc(100vw - 48px)) !important;
+}
+
+.select2-container--default .task-category-dropdown .select2-results > .select2-results__options {
     max-height: min(480px, 60vh);
 }
 
-.task-category-field .select2-container--default .select2-results__option {
+.select2-container--default .task-category-dropdown .select2-results__option {
     padding: 4px 10px !important;
     margin: 0;
     font-size: 12.5px;
     line-height: 1.4;
 }
 
-.task-category-field .select2-container--default .select2-results__option--group {
+.select2-container--default .task-category-dropdown .select2-results__option--group {
     padding: 0 !important;
 }
 
-.task-category-field .select2-container--default .select2-results__group {
+.select2-container--default .task-category-dropdown .select2-results__group {
     padding: 8px 10px 3px !important;
     font-size: 12.5px;
     font-weight: 700;
@@ -1553,7 +1555,7 @@ body.dark-mode .page-header .nav-tabs-bottom .nav-link:hover {
     color: var(--text-primary);
 }
 
-.task-category-field .select2-container--default .select2-results__option .select2-results__option {
+.select2-container--default .task-category-dropdown .select2-results__option .select2-results__option {
     padding-left: 22px !important;
 }
 
