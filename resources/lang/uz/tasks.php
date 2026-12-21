@@ -3,7 +3,7 @@
 return [
     // Task actions
     'add_task' => 'Вазифа қўшиш',
-    'create_task' => 'Вазифа яратиш',
+    'create_task' => 'Яратиш',
     'create_modal_title' => 'Янги вазифа',
     'edit_modal_title' => 'Вазифани ўзгартириш',
     'create_button' => 'Вазифа қўйиш',

@@ -41,7 +41,7 @@
         >
             <div class="task-group">
                 <div class="row">
-                    <div class="form-group col-lg-2">
+                    <div class="form-group col-lg-3">
                         <label>{{ __('tasks.category') }}</label>
                         {{-- The dropdown opens inside this box, so its width can be set wider than the narrow column. --}}
                         <div class="task-category-field" wire:ignore>
@@ -55,7 +55,7 @@
                         @enderror
                     </div>
 
-                    <div class="form-group col-lg-4">
+                    <div class="form-group col-lg">
                         <label>{{ __('tasks.name') }}</label>
                         <textarea class="form-control" rows="1" wire:model="task_name" required></textarea>
                         @error('task_name')
@@ -116,7 +116,7 @@
                         @enderror
                     </div>
 
-                    <div class="form-group col-lg-2 d-flex align-items-end">
+                    <div class="form-group col-lg-auto d-flex align-items-end">
                         <button class="btn btn-primary create-task-btn w-100">{{ __('tasks.create_task') }}</button>
                     </div>
                 </div>

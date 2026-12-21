@@ -3,7 +3,7 @@
 return [
     // Task actions
     'add_task' => 'Добавить Задачу',
-    'create_task' => 'Создать Задачу',
+    'create_task' => 'Создать',
     'create_modal_title' => 'Новая задача',
     'edit_modal_title' => 'Изменить задачу',
     'create_button' => 'Поставить Задачу',

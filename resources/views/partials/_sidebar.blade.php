@@ -57,14 +57,6 @@
                 @endcan
 
                 <li class="submenu">
-                    <a href="#"><i class="fa fa-server" aria-hidden="true"></i><span>{{ __('ui.sidebar.data_analysis') }}</span><span class="menu-arrow"></span></a>
-                    <ul style="display: none;">
-                        <li><a href="{{ route('scraping') }}" wire:navigate><span>{{ __('ui.sidebar.scraping') }}</span></a></li>
-                        <li><a href="{{ route('surveys') }}" wire:navigate><span>{{ __('ui.sidebar.surveys') }}</span></a></li>
-                    </ul>
-                </li>
-
-                <li class="submenu">
                     <a href="#"><i class="la la-users" aria-hidden="true"></i> <span>{{ __('ui.sidebar.personnel') }}</span><span class="menu-arrow"></span></a>
                     <ul style="display: none;">
                         <li>
