@@ -5,6 +5,7 @@ namespace App\Livewire\Reports;
 use App\Exports\UserExport;
 use App\Models\{Scores, Task, User};
 use Livewire\Attributes\{Lazy, Url};
+use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
 use Maatwebsite\Excel\Facades\Excel;
 
@@ -41,6 +42,8 @@ class Kpi extends Component
 
     public function export()
     {
+        Gate::authorize('export-organization');
+
         $fileName = 'KPI_' . $this->selectedMonth . '.xlsx';
         return Excel::download(new UserExport($this->startDate, $this->endDate), $fileName);
     }

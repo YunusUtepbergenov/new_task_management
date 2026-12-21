@@ -4,6 +4,7 @@ namespace App\Providers;
 
 use App\Models\MailDocument;
 use App\Models\Task;
+use App\Models\User;
 use App\Policies\MailDocumentPolicy;
 use App\Policies\TaskPolicy;
 use Illuminate\Foundation\Support\Providers\AuthServiceProvider as ServiceProvider;
@@ -31,6 +32,6 @@ class AuthServiceProvider extends ServiceProvider
     {
         $this->registerPolicies();
 
-        //
+        Gate::define('export-organization', fn (User $user): bool => $user->canExportOrganizationData());
     }
 }

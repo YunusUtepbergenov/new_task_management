@@ -46,8 +46,8 @@ Route::middleware(['auth'])->group(function () {
     Route::get('reports/test', [PageController::class, 'testReport'])->name('report.test');
     Route::get('report/{id}/{start}/{end}', [PageController::class, 'userReport'])->name('user.report');
     Route::get('notifications/read/all', [PageController::class, 'readNoti'])->name('read.noti');
-    Route::get('reports/download/{start}/{end}', [PageController::class, 'downloadReport'])->name('download.report');
-    Route::get('reports/done/download/{start}/{end}', [PageController::class, 'downloadDoneTasks'])->name('download.done_tasks');
+    Route::get('reports/download/{start}/{end}', [PageController::class, 'downloadReport'])->middleware('can:export-organization')->name('download.report');
+    Route::get('reports/done/download/{start}/{end}', [PageController::class, 'downloadDoneTasks'])->middleware('can:export-organization')->name('download.done_tasks');
     Route::get('/research/scraping', [ResearchController::class, 'scraping'])->name('scraping');
     Route::get('/scrape/download/{id}', [ResearchController::class, 'download'])->name('scrape.download');
     Route::get('/digest/source/download/{filename}', [DigestController::class, 'paperDownload'])->name('paper.download');
@@ -121,19 +121,23 @@ Route::middleware(['auth'])->group(function () {
     Route::delete('task/repeat/destroy/{id}', [TaskController::class, 'destroyRepeat'])->name('repeat.delete');
 
     Route::post('tasks/bulk-store', [TaskController::class, 'bulkStore'])->name('tasks.bulk_store');
-    Route::get('/reports/weekly-tasks', [TaskController::class, 'exportWeeklyTasks'])->name('tasks.weekly_report');
+    Route::get('/reports/weekly-tasks', [TaskController::class, 'exportWeeklyTasks'])->middleware('can:export-organization')->name('tasks.weekly_report');
 
     Route::get('check-telegram-login', [UserController::class, 'checkUserLogin']);
-    Route::get('users/export', [UserController::class, 'export']);
-    Route::get('users/late/export', [UserController::class, 'lateComersExport']);
-    Route::get('sectors/export', [UserController::class, 'sector']);
+    Route::middleware('can:export-organization')->group(function () {
+        Route::get('users/export', [UserController::class, 'export']);
+        Route::get('users/late/export', [UserController::class, 'lateComersExport']);
+        Route::get('sectors/export', [UserController::class, 'sector']);
+    });
     Route::get('/getdocuments', [PageController::class, 'getDocuments']);
 
-    Route::get('/export/attendance', [PageController::class, 'attendanceExport'])
-        ->name('export.attendance');
+    Route::middleware('can:export-organization')->group(function () {
+        Route::get('/export/attendance', [PageController::class, 'attendanceExport'])
+            ->name('export.attendance');
 
-    Route::get('/export/off-days', [PageController::class, 'offDaysWorkExport'])
-        ->name('export.off-days');
+        Route::get('/export/off-days', [PageController::class, 'offDaysWorkExport'])
+            ->name('export.off-days');
 
-    Route::get('/reports/top-writers/export', [PageController::class, 'exportTopReportWriters']);
+        Route::get('/reports/top-writers/export', [PageController::class, 'exportTopReportWriters']);
+    });
 });

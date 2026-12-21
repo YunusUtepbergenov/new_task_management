@@ -124,17 +124,13 @@ class DoneTasksExportTest extends TestCase
         );
     }
 
-    public function test_any_authenticated_employee_can_download_the_export(): void
+    public function test_an_employee_without_an_organization_role_cannot_download_the_export(): void
     {
         $this->seed();
 
-        Excel::fake();
-
         $this->actingAs(User::factory()->create(['role_id' => 3, 'sector_id' => 1]))
             ->get(route('download.done_tasks', ['2026-01-15', '2026-07-15']))
-            ->assertOk();
-
-        Excel::assertDownloaded('done_tasks_2026-01-15_2026-07-15.xlsx');
+            ->assertForbidden();
     }
 
     public function test_guests_are_redirected_to_login(): void

@@ -25,8 +25,10 @@
         <div class="col-sm-1 col-md-3" >
             <label style="color: #f7f7f7">S</label>
             <div>
-                <a href="{{ route('download.report', [$startDate, $endDate]) }}" class="btn btn-primary search_button">{{ __('reports.sector_report') }}</a>
-                <a href="{{ route('download.done_tasks', [$startDate, $endDate]) }}" class="btn btn-primary search_button">{{ __('reports.done_tasks_report') }}</a>
+                @can('export-organization')
+                    <a href="{{ route('download.report', [$startDate, $endDate]) }}" class="btn btn-primary search_button">{{ __('reports.sector_report') }}</a>
+                    <a href="{{ route('download.done_tasks', [$startDate, $endDate]) }}" class="btn btn-primary search_button">{{ __('reports.done_tasks_report') }}</a>
+                @endcan
             </div>
         </div>
     </div>

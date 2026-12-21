@@ -30,7 +30,7 @@ class KpiPeriodPolicy
      */
     public function exportAll(User $user): bool
     {
-        return $this->review($user) || $user->isHR() || $user->isAccountant();
+        return $user->canExportOrganizationData();
     }
 
     private function isResearchStaff(User $user): bool

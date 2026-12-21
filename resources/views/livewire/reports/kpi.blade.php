@@ -12,9 +12,11 @@
                    max="{{ date('Y-m') }}">
         </div>
         <div class="col-md-4 align-self-end">
-            <button wire:click="export" class="vm-btn-submit">
-                <i class="fa fa-download"></i> {{ __('reports.export_excel') }}
-            </button>
+            @can('export-organization')
+                <button wire:click="export" class="vm-btn-submit">
+                    <i class="fa fa-download"></i> {{ __('reports.export_excel') }}
+                </button>
+            @endcan
         </div>
     </div>
 

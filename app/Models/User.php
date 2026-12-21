@@ -331,6 +331,15 @@ class User extends Authenticatable
         return $this->role->name === "Главный бухгалтер" || $this->role->name === "Бухгалтер";
     }
 
+    /**
+     * Whether the user downloads data about the whole organization (employees, attendance,
+     * every sector's tasks and KPI): the director, deputies, HR and the accountants.
+     */
+    public function canExportOrganizationData(): bool
+    {
+        return $this->isDirector() || $this->isDeputy() || $this->isHR() || $this->isAccountant();
+    }
+
     public function isEditor(){
         return $this->role->name === "Старший редактор" || $this->role->name === "Инженер по компыютерной верстке" || $this->role->name === "Редактор (Литературный)" || $this->role->name === "Редактор (Вэб)";
     }
