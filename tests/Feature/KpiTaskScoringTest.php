@@ -80,7 +80,31 @@ class KpiTaskScoringTest extends TestCase
         $this->assertNull($task->total);
     }
 
-    public function test_the_confirm_window_lists_the_category_subcategories_with_their_maximum_points(): void
+    public function test_the_window_shows_the_subcategory_and_scores_within_its_maximum(): void
+    {
+        $this->seed();
+        $head = $this->sectorHead();
+        $digest = DB::table('scores')->where('code', '1.6')->value('id');
+        $task = $this->submittedTask($head, ['score_id' => $digest]);
+        $this->actingAs($head);
+
+        $window = Livewire::test(ViewModal::class)
+            ->call('taskClicked', $task->id)
+            ->assertSee('1.6. Подготовка дайджеста')
+            ->assertDontSee('1. Подготовка информационно-аналитических материалов')
+            ->assertSee('Оценка (Макс: 10)');
+
+        $window->set('taskScore', 12)->call('taskConfirmed', $task->id)->assertSet('errorMsg', __('notifications.score_between').' 0 и 10');
+        $this->assertNull($task->fresh()->total);
+
+        $window->set('taskScore', 8)->call('taskConfirmed', $task->id)->assertSet('errorMsg', null);
+
+        Livewire::test(ViewModal::class)
+            ->call('taskClicked', $task->id)
+            ->assertSeeHtml('<span class="vm-meta-value">8/10</span>');
+    }
+
+    public function test_the_confirm_window_shows_the_score_limit_without_listing_subcategories(): void
     {
         $this->seed();
         $head = $this->sectorHead();
@@ -89,12 +113,9 @@ class KpiTaskScoringTest extends TestCase
 
         Livewire::test(ViewModal::class)
             ->call('taskClicked', $task->id)
-            ->assertSee(__('tasks.subcategories_hint'))
-            ->assertSee('Подготовка докладной записки')
-            ->assertSee('Прочие доклады')
-            ->assertSeeHtml('<span class="vm-score-guide-max">10</span>')
-            ->assertDontSee('Организация встреч или переговоров')
-            ->assertSee('Оценка (Макс: 25)');
+            ->assertSee('Оценка (Макс: 25)')
+            ->assertDontSee('Прочие доклады')
+            ->assertDontSeeHtml('vm-score-guide');
     }
 
     public function test_the_head_scores_up_to_the_category_highest_maximum_without_a_subcategory(): void

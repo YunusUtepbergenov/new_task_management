@@ -12,7 +12,6 @@ use App\Models\Task;
 use App\Models\TaskLog;
 use App\Models\User;
 use App\Services\TaskService;
-use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\DB;
@@ -46,18 +45,6 @@ class ViewModal extends Component
         }
 
         return Task::with(self::TASK_EAGER_LOAD)->find($this->taskId);
-    }
-
-    /**
-     * The subcategories of a 2026 methodology task's category, listed as a note under its score
-     * for the head to judge by; the head doesn't pick one.
-     */
-    #[Computed]
-    public function subcategories(): Collection
-    {
-        $categoryId = $this->task?->kpi_category_id;
-
-        return $categoryId ? (new TaskService())->subcategoriesOf($categoryId) : new Collection();
     }
 
     public function mount(): void

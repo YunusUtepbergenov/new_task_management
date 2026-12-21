@@ -228,16 +228,8 @@
                                 && $task->status == 'Ждет подтверждения'
                                 && isset($scoreRange)
                                 && Gate::allows('evaluate', $task);
-                            $showsSubcategories = $task->kpi_category_id
-                                && !$task->score_id
-                                && $task->status == 'Ждет подтверждения'
-                                && Gate::allows('evaluate', $task);
                         @endphp
-                        {{-- "entered" is the score typed so far, the sum of the members' scores for a group task --}}
-                        <div class="vm-section"
-                             wire:key="responsible-users-{{ $task->id }}"
-                             x-data="{ entered: 0 }"
-                             x-on:input="entered = [...$root.querySelectorAll('.vm-score-input')].reduce((sum, input) => sum + (parseFloat(input.value) || 0), 0)">
+                        <div class="vm-section" wire:key="responsible-users-{{ $task->id }}">
                             <div class="vm-section-header">
                                 <i class="fa fa-users"></i>
                                 <span class="vm-section-title">{{ __('tasks.responsible_users') }}</span>
@@ -299,32 +291,6 @@
                             @isset($errorMsg)
                                 <div class="text-danger mt-2" style="font-size: 13px;">{{ $errorMsg }}</div>
                             @endisset
-
-                            {{-- The category's subcategories with their maximum points, a guide for the score:
-                                 the head doesn't pick one. Those the typed score exceeds fade out. --}}
-                            @if ($showsSubcategories)
-                                <div class="vm-score-guide">
-                                    <div class="vm-score-guide-head">
-                                        <span class="vm-score-guide-title">
-                                            <i class="fa fa-info-circle"></i>
-                                            {{ __('tasks.subcategories') }}
-                                        </span>
-                                        <span class="vm-score-guide-column">{{ __('tasks.max_points') }}</span>
-                                    </div>
-                                    <div class="vm-score-guide-hint">{{ __('tasks.subcategories_hint') }}</div>
-                                    <ul class="vm-score-guide-list">
-                                        @foreach ($this->subcategories as $subcategory)
-                                            <li class="vm-score-guide-item"
-                                                wire:key="subcategory-{{ $subcategory->id }}"
-                                                x-bind:class="{ 'vm-score-guide-item--over': entered > {{ $subcategory->max_score }} }">
-                                                <span class="vm-score-guide-code">{{ $subcategory->code }}</span>
-                                                <span class="vm-score-guide-name">{{ Str::chopStart($subcategory->name, $subcategory->code . '. ') }}</span>
-                                                <span class="vm-score-guide-max">{{ $subcategory->max_score }}</span>
-                                            </li>
-                                        @endforeach
-                                    </ul>
-                                </div>
-                            @endif
                         </div>
 
                         {{-- History / Logs --}}
