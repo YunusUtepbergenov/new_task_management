@@ -52,9 +52,21 @@ class TaskPolicy
      * @param  \App\Models\Task  $task
      * @return \Illuminate\Auth\Access\Response|bool
      */
-    public function update(User $user, Task $task)
+    /**
+     * Who edits a task: its creator, or a deputy, who manages every task (the same people who
+     * may delete it).
+     */
+    public function update(User $user, Task $task): bool
     {
-        //
+        return $user->isDeputy() || (int) $task->creator_id === (int) $user->id;
+    }
+
+    /**
+     * Who submits the work on a task, or takes the submission back: the employee it is assigned to.
+     */
+    public function respond(User $user, Task $task): bool
+    {
+        return (int) $task->user_id === (int) $user->id;
     }
 
     /**

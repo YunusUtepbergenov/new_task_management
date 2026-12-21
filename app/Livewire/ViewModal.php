@@ -14,6 +14,7 @@ use App\Models\User;
 use App\Services\TaskService;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
@@ -136,6 +137,9 @@ class ViewModal extends Component
 
     public function storeResponse(): void
     {
+        abort_unless($this->task && ! $this->task->response, 403);
+        Gate::authorize('respond', $this->task);
+
         $this->validate([
             'description' => 'required|min:3',
             'upload' => 'nullable|file|max:500000',
@@ -196,6 +200,8 @@ class ViewModal extends Component
     {
         $this->errorMsg = null;
         $task = Task::with('score')->findOrFail($id);
+        Gate::authorize('evaluate', $task);
+        abort_unless($task->status === 'Ждет подтверждения', 403);
         $range = $task->scoreRange();
 
         if ($task->group_id) {
@@ -285,6 +291,8 @@ class ViewModal extends Component
     public function taskRejected($id): void
     {
         $task = Task::with('response')->findOrFail($id);
+        Gate::authorize('evaluate', $task);
+        abort_unless($task->status === 'Ждет подтверждения' && $task->response, 403);
 
         if ($task->response->filename) {
             Storage::delete('files/responses/' . $task->response->filename);
@@ -304,13 +312,18 @@ class ViewModal extends Component
 
     public function deleteComment($id): void
     {
-        Comment::findOrFail($id)->delete();
+        $comment = Comment::findOrFail($id);
+        abort_unless((int) $comment->user_id === (int) Auth::id(), 403);
+
+        $comment->delete();
         $this->comments = Comment::with('user')->where('task_id', $this->taskId)->oldest()->get();
     }
 
     public function reSubmit($id): void
     {
         $task = Task::with('response')->findOrFail($id);
+        Gate::authorize('respond', $task);
+        abort_unless($task->status === 'Ждет подтверждения' && $task->response, 403);
 
         if ($task->response->filename) {
             Storage::delete('files/responses/' . $task->response->filename);

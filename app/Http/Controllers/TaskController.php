@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use Illuminate\Support\Facades\Gate;
 use App\Events\TaskCreatedEvent;
 use App\Exports\WeeklyTasksExport;
 use App\Models\File;
@@ -99,6 +100,7 @@ class TaskController extends Controller
     public function update(Request $request)
     {
         $baseTask = Task::findOrFail($request->id);
+        Gate::authorize('update', $baseTask);
 
         $request->validate([
             'name' => 'required|min:3|max:255',

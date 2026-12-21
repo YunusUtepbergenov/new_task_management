@@ -10,6 +10,7 @@ use App\Models\User;
 use App\Services\TaskService;
 use Carbon\Carbon;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Livewire\Attributes\On;
@@ -110,6 +111,7 @@ class EditTaskModal extends Component
     public function taskUpdate(): void
     {
         $baseTask = Task::findOrFail($this->taskId);
+        Gate::authorize('update', $baseTask);
         $currentCategory = TaskService::categoryValue($baseTask);
         $allowedCategories = (new TaskService())->categoryValues();
 

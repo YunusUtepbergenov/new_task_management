@@ -6,7 +6,6 @@ use App\Exports\KpiResultsExport;
 use App\Exports\KpiTasksExport;
 use App\Models\KpiPenalty;
 use App\Models\KpiPeriod;
-use App\Models\Role;
 use App\Models\Task;
 use App\Models\User;
 use App\Services\KpiCalculator;
@@ -32,13 +31,8 @@ class KpiExportTest extends TestCase
         return KpiPeriod::where('month', '2026-12-01')->firstOrFail();
     }
 
-    /**
-     * The test seeder misspells HR's role, which production names as the app expects.
-     */
     private function hr(): User
     {
-        Role::whereKey(7)->update(['name' => 'Специалист по работе с персоналом']);
-
         return User::factory()->create(['role_id' => 7]);
     }
 
