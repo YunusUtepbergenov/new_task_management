@@ -46,7 +46,11 @@ class TaskLog extends Model
         }
 
         if ($this->action === 'deadline_extended' && preg_match('/:\s*(.+)$/', $this->description, $m)) {
-            return __('notifications.log_deadline_extended') . ' ' . trim($m[0]);
+            return __('notifications.log_deadline_extended') . ' ' . trim($m[1]);
+        }
+
+        if ($this->action === 'deadline_changed' && preg_match('/:\s*(.+)$/', $this->description, $m)) {
+            return __('notifications.log_deadline_changed') . ' ' . trim($m[1]);
         }
 
         if ($this->action === 'kpi_remapped' && preg_match('/:\s*(.+)$/', $this->description, $m)) {

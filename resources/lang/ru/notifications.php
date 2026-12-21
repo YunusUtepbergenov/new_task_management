@@ -40,6 +40,7 @@ return [
     'log_task_created' => 'Задача создана',
     'log_responsible_changed' => 'Ответственные сотрудники изменены',
     'log_deadline_extended' => 'Срок продлён:',
+    'log_deadline_changed' => 'Срок изменён:',
     'log_task_edited' => 'Задача изменена:',
     'log_name' => 'название',
     'log_category' => 'категория',

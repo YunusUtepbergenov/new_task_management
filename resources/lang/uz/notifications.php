@@ -40,6 +40,7 @@ return [
     'log_task_created' => 'Вазифа яратилди',
     'log_responsible_changed' => 'Масъул ходимлар ўзгартирилди',
     'log_deadline_extended' => 'Муддат узайтирилди:',
+    'log_deadline_changed' => 'Муддат ўзгартирилди:',
     'log_task_edited' => 'Вазифа ўзгартирилди:',
     'log_name' => 'номи',
     'log_category' => 'тоифа',

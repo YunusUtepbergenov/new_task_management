@@ -133,9 +133,8 @@ class EditTaskModal extends Component
             : $baseTask->only(['kpi_category_id', 'score_id']);
 
         $groupId = $baseTask->group_id;
-
-        $newDeadline = Carbon::parse($this->deadline);
-        $isExtended = $newDeadline->gt(Carbon::parse($baseTask->deadline));
+        $deadlineColumns = $this->deadlineColumns($baseTask);
+        $deadlineLog = $this->deadlineLog($baseTask);
 
         $groupTasks = $groupId
             ? Task::where('group_id', $groupId)->get()
@@ -163,8 +162,7 @@ class EditTaskModal extends Component
                     'sector_id' => $user->sector_id,
                     ...$categoryColumns,
                     'name' => $this->name,
-                    'deadline' => $baseTask->deadline,
-                    'extended_deadline' => $isExtended ? $newDeadline : null,
+                    ...$deadlineColumns,
                     'status' => 'Не прочитано',
                     'overdue' => 0,
                 ]);
@@ -176,13 +174,8 @@ class EditTaskModal extends Component
                     'description' => 'Ответственные сотрудники изменены',
                 ]);
 
-                if ($isExtended) {
-                    TaskLog::create([
-                        'task_id' => $newTask->id,
-                        'user_id' => Auth::id(),
-                        'action' => 'deadline_extended',
-                        'description' => 'Срок продлён: ' . Carbon::parse($baseTask->deadline)->format('d.m.Y') . ' → ' . $newDeadline->format('d.m.Y'),
-                    ]);
+                if ($deadlineLog) {
+                    TaskLog::create($deadlineLog + ['task_id' => $newTask->id, 'user_id' => Auth::id()]);
                 }
             }
         } else {
@@ -195,7 +188,7 @@ class EditTaskModal extends Component
                     'sector_id' => $user->sector_id,
                     ...$categoryColumns,
                     'name' => $this->name,
-                    'extended_deadline' => $isExtended ? $newDeadline : null,
+                    ...$deadlineColumns,
                     'status' => in_array($task->status, ['Ждет подтверждения', 'Выполнено'])
                         ? $task->status
                         : 'Не прочитано',
@@ -218,13 +211,8 @@ class EditTaskModal extends Component
                     ]);
                 }
 
-                if ($isExtended) {
-                    TaskLog::create([
-                        'task_id' => $task->id,
-                        'user_id' => Auth::id(),
-                        'action' => 'deadline_extended',
-                        'description' => 'Срок продлён: ' . Carbon::parse($baseTask->deadline)->format('d.m.Y') . ' → ' . $newDeadline->format('d.m.Y'),
-                    ]);
+                if ($deadlineLog) {
+                    TaskLog::create($deadlineLog + ['task_id' => $task->id, 'user_id' => Auth::id()]);
                 }
             }
         }
@@ -232,6 +220,45 @@ class EditTaskModal extends Component
         $this->dispatch('close-edit-modal');
         $this->dispatch('task-updated');
         $this->dispatch('success', msg: 'Задача успешно изменена.');
+    }
+
+    /**
+     * The deadline columns for the date chosen in the window. A date after the deadline the task
+     * was given extends it; an earlier one, or that same day, becomes the deadline itself.
+     *
+     * @return array{deadline: string, extended_deadline: ?Carbon}
+     */
+    private function deadlineColumns(Task $task): array
+    {
+        $given = Carbon::parse($task->deadline)->startOfDay();
+        $chosen = Carbon::parse($this->deadline)->startOfDay();
+
+        return $chosen->gt($given)
+            ? ['deadline' => $given->toDateString(), 'extended_deadline' => $chosen]
+            : ['deadline' => $chosen->toDateString(), 'extended_deadline' => null];
+    }
+
+    /**
+     * The history entry for the date chosen in the window, or null when the task stays due the
+     * same day: "extended" for a later date, "changed" for an earlier one.
+     *
+     * @return array{action: string, description: string}|null
+     */
+    private function deadlineLog(Task $task): ?array
+    {
+        $due = Carbon::parse($task->extended_deadline ?? $task->deadline)->startOfDay();
+        $chosen = Carbon::parse($this->deadline)->startOfDay();
+
+        if ($chosen->equalTo($due)) {
+            return null;
+        }
+
+        $isLater = $chosen->gt($due);
+
+        return [
+            'action' => $isLater ? 'deadline_extended' : 'deadline_changed',
+            'description' => ($isLater ? 'Срок продлён: ' : 'Срок изменён: ').$due->format('d.m.Y').' → '.$chosen->format('d.m.Y'),
+        ];
     }
 
     public function render(): \Illuminate\Contracts\View\View

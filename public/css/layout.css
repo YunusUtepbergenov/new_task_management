@@ -3390,6 +3390,7 @@ body.dark-mode .wto-week-bar {
 .vm-log-icon--created { background: #22c55e; }
 .vm-log-icon--edited { background: #3b82f6; }
 .vm-log-icon--deadline_extended { background: #f59e0b; }
+.vm-log-icon--deadline_changed { background: #f59e0b; }
 .vm-log-icon--submitted { background: #3b82f6; }
 .vm-log-icon--confirmed { background: #22c55e; }
 .vm-log-icon--rejected { background: #ef4444; }

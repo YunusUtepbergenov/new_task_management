@@ -343,6 +343,7 @@
                                                     'created' => 'fa-plus-circle',
                                                     'edited' => 'fa-pencil',
                                                     'deadline_extended' => 'fa-calendar-plus-o',
+                                                    'deadline_changed' => 'fa-calendar',
                                                     'submitted' => 'fa-paper-plane',
                                                     'confirmed' => 'fa-check-circle',
                                                     'rejected' => 'fa-times-circle',
