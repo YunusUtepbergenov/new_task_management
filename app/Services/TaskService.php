@@ -20,7 +20,10 @@ class TaskService
     /** Cache TTL: 1 hour for user-related data */
     private const USER_TTL = 3600;
 
-    /** Prefix of a 2026 methodology category's value in the task category select. */
+    /**
+     * Prefix of the task category select's value for a task created under a 2026 methodology
+     * category alone, as tasks were before they got their subcategory on creation.
+     */
     public const KPI_CATEGORY_PREFIX = 'kpi-';
 
     // ──────────────────────────────────────────
@@ -114,45 +117,52 @@ class TaskService
     }
 
     /**
-     * The subcategories a task of the given 2026 methodology category can be scored under.
+     * The subcategories of a 2026 methodology category, including one no longer given to new
+     * tasks, so a task created under the category alone is still scored within them.
      */
     public function subcategoriesOf(int $kpiCategoryId): \Illuminate\Database\Eloquent\Collection
     {
-        return $this->scoresList()->where('kpi_category_id', $kpiCategoryId)->values();
+        return self::cachedScores()->where('kpi_category_id', $kpiCategoryId)->sortBy('id')->values();
     }
 
     /**
-     * The options of the task category select, grouped for its option groups: the 2026
-     * methodology categories, then, for those who also give tasks to support staff, the
-     * support-staff categories with their maximum scores.
+     * The groups of the task category select. Each 2026 methodology category is a group of its
+     * subcategories, and a category with one subcategory is that option alone, without a group.
+     * Category 12 has no active subcategory, because a deputy scores it once a month, so it is
+     * left out. For those who also give tasks to support staff, the support-staff groups follow.
      *
-     * @return array<string, list<array{value: string, name: string, max_score: ?int}>>
+     * @return list<array{label: ?string, options: list<array{value: string, name: string, max_score: ?int}>}>
      */
     public function categoryOptions(bool $withSupportStaff = false): array
     {
-        $kpiCategories = self::cachedKpiCategories()->map(fn (KpiCategory $category): array => [
-            'value' => self::KPI_CATEGORY_PREFIX . $category->id,
-            'name' => $category->name,
-            'max_score' => null,
-        ])->values()->all();
-
-        if (! $withSupportStaff) {
-            return [__('tasks.categories.default') => $kpiCategories];
-        }
-
         $toOptions = fn (\Illuminate\Database\Eloquent\Collection $scores): array => $scores->map(fn (Scores $score): array => [
             'value' => (string) $score->id,
             'name' => $score->name,
             'max_score' => $score->max_score,
         ])->values()->all();
 
+        $itemsByCategory = $this->scoresList()->groupBy('kpi_category_id');
+
+        $groups = self::cachedKpiCategories()
+            ->filter(fn (KpiCategory $category): bool => $itemsByCategory->has($category->id))
+            ->map(fn (KpiCategory $category): array => [
+                'label' => $itemsByCategory[$category->id]->count() > 1 ? $category->name : null,
+                'options' => $toOptions($itemsByCategory[$category->id]),
+            ])
+            ->values()
+            ->all();
+
+        if (! $withSupportStaff) {
+            return $groups;
+        }
+
         return [
-            __('tasks.categories.researchers') => $kpiCategories,
-            __('tasks.categories.hr') => $toOptions($this->hrList()),
-            __('tasks.categories.accountant') => $toOptions($this->accountantList()),
-            __('tasks.categories.lawyer') => $toOptions($this->lawyerList()),
-            __('tasks.categories.steward') => $toOptions($this->maintainerList()),
-            __('tasks.categories.ict') => $toOptions($this->ictList()),
+            ...$groups,
+            ['label' => __('tasks.categories.hr'), 'options' => $toOptions($this->hrList())],
+            ['label' => __('tasks.categories.accountant'), 'options' => $toOptions($this->accountantList())],
+            ['label' => __('tasks.categories.lawyer'), 'options' => $toOptions($this->lawyerList())],
+            ['label' => __('tasks.categories.steward'), 'options' => $toOptions($this->maintainerList())],
+            ['label' => __('tasks.categories.ict'), 'options' => $toOptions($this->ictList())],
         ];
     }
 
@@ -163,35 +173,34 @@ class TaskService
      */
     public function categoryValues(bool $withSupportStaff = false): array
     {
-        return collect($this->categoryOptions($withSupportStaff))->flatten(1)->pluck('value')->all();
+        return collect($this->categoryOptions($withSupportStaff))->pluck('options')->flatten(1)->pluck('value')->all();
     }
 
     /**
-     * The task columns a value of the task category select stands for. A 2026 methodology
-     * category leaves the item empty: the head picks it when scoring the task.
+     * The task columns an option of the task category select stands for: the item, and the 2026
+     * methodology category it belongs to, if any.
      *
-     * @return array{kpi_category_id: ?int, score_id: ?int}
+     * @return array{kpi_category_id: ?int, score_id: int}
      */
     public static function categoryColumns(string $value): array
     {
-        if (str_starts_with($value, self::KPI_CATEGORY_PREFIX)) {
-            return ['kpi_category_id' => (int) substr($value, strlen(self::KPI_CATEGORY_PREFIX)), 'score_id' => null];
-        }
-
-        return ['kpi_category_id' => null, 'score_id' => (int) $value];
+        return [
+            'kpi_category_id' => self::cachedScores()->firstWhere('id', (int) $value)?->kpi_category_id,
+            'score_id' => (int) $value,
+        ];
     }
 
     /**
-     * The task category select's value for a task: its 2026 methodology category, otherwise
-     * its own item.
+     * The task category select's value for a task: its item, or, for a task created under a
+     * 2026 methodology category alone, that category.
      */
     public static function categoryValue(Task $task): ?string
     {
-        if ($task->kpi_category_id !== null) {
-            return self::KPI_CATEGORY_PREFIX . $task->kpi_category_id;
+        if ($task->score_id !== null) {
+            return (string) $task->score_id;
         }
 
-        return $task->score_id !== null ? (string) $task->score_id : null;
+        return $task->kpi_category_id !== null ? self::KPI_CATEGORY_PREFIX . $task->kpi_category_id : null;
     }
 
     public function hrList(): \Illuminate\Database\Eloquent\Collection

@@ -220,6 +220,7 @@
 		<script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-multiselect/1.1.1/js/bootstrap-multiselect.min.js" integrity="sha512-fp+kGodOXYBIPyIXInWgdH2vTMiOfbLC9YqwEHslkUxc8JLI7eBL2UQ8/HbB5YehvynU3gA3klc84rAQcTQvXA==" crossorigin="anonymous" referrerpolicy="no-referrer" data-navigate-once></script>
 		<!-- Select2 JS -->
 		<script src="{{ asset('assets/js/select2.min.js') }}" data-navigate-once></script>
+        <script src="{{ asset('js/task-category-select.js') }}?v={{ filemtime(public_path('js/task-category-select.js')) }}" data-navigate-once></script>
         <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/2.1.4/toastr.min.js" integrity="sha512-lbwH47l/tPXJYG9AcFNoJaTMhGvYWhVM9YI43CT+uteTRRaiLCui8snIgyAN8XWgNjNhCqlAUdzZptso6OCoFQ==" crossorigin="anonymous" referrerpolicy="no-referrer" data-navigate-once></script>
 		<!-- Datetimepicker JS -->
 		<script src="{{ asset('assets/js/moment.min.js') }}" data-navigate-once></script>

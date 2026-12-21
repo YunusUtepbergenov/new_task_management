@@ -41,7 +41,7 @@ class CreateTaskForm extends Component
     }
 
     /**
-     * @return array<string, list<array{value: string, name: string, max_score: ?int}>>
+     * @return list<array{label: ?string, options: list<array{value: string, name: string, max_score: ?int}>}>
      */
     #[Computed]
     public function categoryOptions(): array

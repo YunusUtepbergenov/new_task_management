@@ -7,6 +7,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 use Illuminate\Support\Str;
 
 class Task extends Model
@@ -80,12 +81,28 @@ class Task extends Model
     }
 
     /**
-     * The 2026 methodology category the task was created under. Its item, the subcategory,
-     * stays empty until it is assigned: the head only sees the subcategories when scoring.
+     * The 2026 methodology category of the task's subcategory, both picked when the task is
+     * created. Tasks created before that have the category alone until a subcategory is assigned.
      */
     public function kpiCategory(): BelongsTo
     {
         return $this->belongsTo(KpiCategory::class);
+    }
+
+    /**
+     * The KPI month the task's score counted in, once that month is closed.
+     */
+    public function kpiPeriod(): BelongsTo
+    {
+        return $this->belongsTo(KpiPeriod::class);
+    }
+
+    /**
+     * Points KPI months took for the task: for being late, or by a deputy.
+     */
+    public function kpiPenalties(): HasMany
+    {
+        return $this->hasMany(KpiPenalty::class);
     }
 
     /**

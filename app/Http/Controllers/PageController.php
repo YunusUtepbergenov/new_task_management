@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\KpiPeriod;
 use App\Models\User;
 use App\Models\Sector;
 use App\Models\Journal;
@@ -13,7 +14,9 @@ use App\Models\Vacation;
 use Illuminate\Http\Request;
 use App\Services\TaskService;
 use App\Services\WorkloadService;
+use Illuminate\Contracts\View\View;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\Gate;
 use Maatwebsite\Excel\Facades\Excel;
 use App\Exports\TopUsersExport;
 use App\Models\Task;
@@ -154,6 +157,20 @@ class PageController extends Controller
 
     public function kpiReport(){
         return view('page.reports.kpi');
+    }
+
+    public function kpiReview(): View
+    {
+        Gate::authorize('view', KpiPeriod::class);
+
+        return view('page.reports.kpi-review');
+    }
+
+    public function kpiReviewEmployee(User $user): View
+    {
+        Gate::authorize('review', KpiPeriod::class);
+
+        return view('page.reports.kpi-review-employee', ['user' => $user]);
     }
 
     public function userReport($id, $start, $end){

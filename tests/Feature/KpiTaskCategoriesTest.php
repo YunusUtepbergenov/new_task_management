@@ -8,6 +8,7 @@ use App\Livewire\EditTaskModal;
 use App\Models\Scores;
 use App\Models\Task;
 use App\Models\User;
+use App\Services\TaskService;
 use Illuminate\Database\Schema\Blueprint;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\DB;
@@ -28,6 +29,12 @@ class KpiTaskCategoriesTest extends TestCase
 
     /** Item 1.1 of the 2026 methodology, a subcategory of category 1. */
     private const ITEM_ID = 101;
+
+    /** Item 2.1 of the 2026 methodology, a subcategory of category 2. */
+    private const OTHER_ITEM_ID = 111;
+
+    /** The item of category 12, which a deputy scores once a month instead of on tasks. */
+    private const MONTHLY_ITEM_ID = 147;
 
     /** A seeded research category, which the methodology migration retires in production. */
     private const OLD_CATEGORY_ID = 1;
@@ -85,17 +92,34 @@ class KpiTaskCategoriesTest extends TestCase
         ]);
     }
 
-    public function test_task_form_offers_the_methodology_categories_without_their_items(): void
+    public function test_task_form_offers_the_subcategories_grouped_under_their_categories(): void
     {
         $this->seed();
         $this->addSupportCategory();
         $this->actingAs($this->sectorHead());
 
         Livewire::test(CreateTaskModal::class)
-            ->assertSee('1. Подготовка информационно-аналитических материалов')
-            ->assertSee('12. Выполнение особо важных поручений и сложных задач')
-            ->assertDontSee('1.1. Подготовка докладной записки')
+            ->assertSeeHtml('<optgroup label="1. Подготовка информационно-аналитических материалов">')
+            ->assertSeeHtml('<option value="101">1.1. Подготовка докладной записки или информационно-аналитического материала (Макс: 25)</option>')
+            ->assertSeeHtml('<option value="114">3. Выездное изучение регионов или районов и организационные вопросы (Макс: 40)</option>')
+            ->assertDontSeeHtml('<optgroup label="3.')
+            ->assertDontSee('12. Выполнение особо важных поручений и сложных задач')
             ->assertDontSee('Подбор кадров');
+    }
+
+    public function test_task_form_lists_the_final_methodology_subcategories(): void
+    {
+        $this->seed();
+
+        $items = (new TaskService())->scoresList();
+
+        $this->assertSame(
+            ['1.1' => 25, '1.2' => 25, '1.3' => 20, '1.4' => 10, '1.5' => 10, '1.6' => 10, '1.7' => 10],
+            $items->where('kpi_category_id', 1)->pluck('max_score', 'code')->all(),
+        );
+        $this->assertSame(['8.1' => 15, '8.2' => 15, '8.3' => 10], $items->where('kpi_category_id', 8)->pluck('max_score', 'code')->all());
+        $this->assertSame(20, $items->firstWhere('code', '7.9')->max_score);
+        $this->assertNull($items->firstWhere('code', '12'));
     }
 
     public function test_task_form_offers_the_director_support_staff_categories_too(): void
@@ -119,7 +143,7 @@ class KpiTaskCategoriesTest extends TestCase
             ->assertSee('1. Ахборот-таҳлилий маълумотлар тайёрлаш');
     }
 
-    public function test_creating_a_task_saves_only_its_category(): void
+    public function test_creating_a_task_saves_its_subcategory_and_category(): void
     {
         $this->travelTo('2026-12-15 10:00:00');
         $this->seed();
@@ -131,13 +155,13 @@ class KpiTaskCategoriesTest extends TestCase
             ->set('name', 'Докладная записка о ценах')
             ->set('userIds', [$head->id])
             ->set('deadline', '2026-12-20')
-            ->set('category', 'kpi-' . self::CATEGORY_ID)
+            ->set('category', (string) self::ITEM_ID)
             ->call('taskStore')
             ->assertHasNoErrors();
 
         $task = Task::where('name', 'Докладная записка о ценах')->sole();
+        $this->assertSame(self::ITEM_ID, $task->score_id);
         $this->assertSame(self::CATEGORY_ID, $task->kpi_category_id);
-        $this->assertNull($task->score_id);
     }
 
     public function test_creating_a_support_staff_task_saves_its_category_as_before(): void
@@ -167,10 +191,11 @@ class KpiTaskCategoriesTest extends TestCase
     public static function categoriesNotOffered(): array
     {
         return [
-            'a methodology item' => [(string) self::ITEM_ID],
+            'a methodology category without a subcategory' => ['kpi-' . self::CATEGORY_ID],
+            'the category 12 item' => [(string) self::MONTHLY_ITEM_ID],
+            'an item the final methodology dropped' => ['102'],
             'a retired category' => [(string) self::OLD_CATEGORY_ID],
             'a support-staff category' => [(string) self::SUPPORT_CATEGORY_ID],
-            'an unknown methodology category' => ['kpi-99'],
         ];
     }
 
@@ -206,14 +231,14 @@ class KpiTaskCategoriesTest extends TestCase
             ->set('name', 'Докладная записка о ценах')
             ->set('userIds', [$head->id])
             ->set('deadline', '2026-12-14')
-            ->set('category', 'kpi-' . self::CATEGORY_ID)
+            ->set('category', (string) self::ITEM_ID)
             ->call('taskStore')
             ->assertHasErrors(['deadline' => 'after_or_equal']);
 
         $this->assertDatabaseMissing('tasks', ['name' => 'Докладная записка о ценах']);
     }
 
-    public function test_report_task_form_saves_only_its_category(): void
+    public function test_report_task_form_saves_its_subcategory_and_category(): void
     {
         $this->travelTo('2026-12-15 10:00:00');
         $this->seed();
@@ -222,21 +247,21 @@ class KpiTaskCategoriesTest extends TestCase
         $this->actingAs($head);
 
         Livewire::test(CreateTaskForm::class)
-            ->assertSee('1. Подготовка информационно-аналитических материалов')
-            ->assertDontSee('1.1. Подготовка докладной записки')
+            ->assertSeeHtml('<optgroup label="1. Подготовка информационно-аналитических материалов">')
+            ->assertSee('1.1. Подготовка докладной записки или информационно-аналитического материала')
             ->set('task_name', 'Докладная записка о ценах')
             ->set('task_employee', [User::where('role_id', 3)->first()->id])
             ->set('deadline', '2026-12-20')
-            ->set('task_category', 'kpi-' . self::CATEGORY_ID)
+            ->set('task_category', (string) self::ITEM_ID)
             ->call('taskStore')
             ->assertHasNoErrors();
 
         $task = Task::where('name', 'Докладная записка о ценах')->sole();
+        $this->assertSame(self::ITEM_ID, $task->score_id);
         $this->assertSame(self::CATEGORY_ID, $task->kpi_category_id);
-        $this->assertNull($task->score_id);
     }
 
-    public function test_report_task_form_rejects_a_methodology_item(): void
+    public function test_report_task_form_rejects_the_category_12_item(): void
     {
         $this->travelTo('2026-12-15 10:00:00');
         $this->seed();
@@ -247,7 +272,7 @@ class KpiTaskCategoriesTest extends TestCase
             ->set('task_name', 'Докладная записка о ценах')
             ->set('task_employee', [$head->id])
             ->set('deadline', '2026-12-20')
-            ->set('task_category', (string) self::ITEM_ID)
+            ->set('task_category', (string) self::MONTHLY_ITEM_ID)
             ->call('taskStore')
             ->assertHasErrors(['task_category' => 'in']);
 
@@ -265,7 +290,7 @@ class KpiTaskCategoriesTest extends TestCase
             ->set('task_name', 'Докладная записка о ценах')
             ->set('task_employee', [$head->id])
             ->set('deadline', '2026-12-14')
-            ->set('task_category', 'kpi-' . self::CATEGORY_ID)
+            ->set('task_category', (string) self::ITEM_ID)
             ->call('taskStore')
             ->assertHasErrors(['deadline' => 'after_or_equal']);
 
@@ -302,7 +327,7 @@ class KpiTaskCategoriesTest extends TestCase
 
         Livewire::test(EditTaskModal::class)
             ->call('loadTask', $task->id)
-            ->assertSet('category', 'kpi-' . self::CATEGORY_ID)
+            ->assertSet('category', (string) self::ITEM_ID)
             ->set('name', 'Записка, исправленная')
             ->call('taskUpdate')
             ->assertHasNoErrors();
@@ -312,7 +337,7 @@ class KpiTaskCategoriesTest extends TestCase
         $this->assertSame(self::CATEGORY_ID, $task->kpi_category_id);
     }
 
-    public function test_editing_a_task_into_another_category_clears_its_subcategory(): void
+    public function test_editing_a_task_into_another_subcategory_moves_its_category(): void
     {
         $this->travelTo('2026-12-15 10:00:00');
         $this->seed();
@@ -322,31 +347,33 @@ class KpiTaskCategoriesTest extends TestCase
 
         Livewire::test(EditTaskModal::class)
             ->call('loadTask', $task->id)
-            ->set('category', 'kpi-' . self::OTHER_CATEGORY_ID)
+            ->set('category', (string) self::OTHER_ITEM_ID)
             ->call('taskUpdate')
             ->assertHasNoErrors();
 
         $task->refresh();
-        $this->assertNull($task->score_id);
+        $this->assertSame(self::OTHER_ITEM_ID, $task->score_id);
         $this->assertSame(self::OTHER_CATEGORY_ID, $task->kpi_category_id);
     }
 
-    public function test_editing_a_scored_task_refuses_another_category(): void
+    public function test_editing_a_task_created_under_a_category_alone_keeps_it(): void
     {
         $this->travelTo('2026-12-15 10:00:00');
         $this->seed();
         $head = $this->sectorHead();
         $this->actingAs($head);
-        $task = $this->createTask($head, ['score_id' => self::ITEM_ID, 'status' => 'Выполнено', 'total' => 20]);
+        $task = $this->createTask($head, ['kpi_category_id' => self::CATEGORY_ID]);
 
         Livewire::test(EditTaskModal::class)
             ->call('loadTask', $task->id)
-            ->set('category', 'kpi-' . self::OTHER_CATEGORY_ID)
+            ->assertSet('category', 'kpi-' . self::CATEGORY_ID)
+            ->set('name', 'Записка, исправленная')
             ->call('taskUpdate')
-            ->assertHasErrors('category');
+            ->assertHasNoErrors();
 
         $task->refresh();
-        $this->assertSame(self::ITEM_ID, $task->score_id);
+        $this->assertSame('Записка, исправленная', $task->name);
+        $this->assertNull($task->score_id);
         $this->assertSame(self::CATEGORY_ID, $task->kpi_category_id);
     }
 

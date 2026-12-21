@@ -54,7 +54,6 @@ return [
     'subcategories' => 'Подкатегориялар',
     'max_points' => 'Макс. балл',
     'subcategories_hint' => 'Баҳо вазифа тегишли подкатегориянинг максимал баллидан ошмаслиги керак.',
-    'scored_task_category_locked' => 'Баҳоланган вазифанинг категориясини ўзгартириб бўлмайди.',
     'history' => 'Тарих',
     'comments' => 'Изоҳлар',
     'comment_placeholder' => 'Изоҳ ёзинг...',

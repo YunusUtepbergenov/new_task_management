@@ -9,7 +9,7 @@
 
                         const $score = jQuery('#ctf_task_category');
                         if ($score.length) {
-                            $score.select2({ width: '100%' });
+                            $score.select2({ width: '100%', matcher: window.taskCategoryMatcher, dropdownParent: $score.parent() });
                             $score.on('change', () => this.$wire.set('task_category', $score.val()));
                         }
 
@@ -43,16 +43,11 @@
                 <div class="row">
                     <div class="form-group col-lg-2">
                         <label>{{ __('tasks.category') }}</label>
-                        <div wire:ignore>
+                        {{-- The dropdown opens inside this box, so its width can be set wider than the narrow column. --}}
+                        <div class="task-category-field" wire:ignore>
                             <select class="form-control" id="ctf_task_category">
                                 <option value="" disabled selected>{{ __('tasks.select') }}</option>
-                                @foreach ($this->categoryOptions as $group => $options)
-                                    <optgroup label="{{ $group }}">
-                                        @foreach ($options as $option)
-                                            <option value="{{ $option['value'] }}">{{ $option['name'] }}</option>
-                                        @endforeach
-                                    </optgroup>
-                                @endforeach
+                                <x-task-category-options :groups="$this->categoryOptions" />
                             </select>
                         </div>
                         @error('task_category')

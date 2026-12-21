@@ -25,13 +25,7 @@
                         <div class="form-group mb-3" wire:ignore>
                             <select class="form-control select2" id="create_score">
                                 <option value="" disabled selected>{{ __('tasks.select') }}</option>
-                                @foreach ($categoryOptions as $group => $options)
-                                    <optgroup label="{{ $group }}">
-                                        @foreach ($options as $option)
-                                            <option value="{{ $option['value'] }}">{{ $option['name'] }}{{ isset($option['max_score']) ? ' (' . __('tasks.max') . ' ' . $option['max_score'] . ')' : '' }}</option>
-                                        @endforeach
-                                    </optgroup>
-                                @endforeach
+                                <x-task-category-options :groups="$categoryOptions" />
                             </select>
                         </div>
                         @error('category')
@@ -161,7 +155,7 @@
                 if ($score.hasClass('select2-hidden-accessible')) {
                     $score.select2('destroy');
                 }
-                $score.select2({ dropdownParent: $modal, width: '100%' });
+                $score.select2({ dropdownParent: $modal, width: '100%', matcher: window.taskCategoryMatcher });
                 $score.off('change.createScore').on('change.createScore', function () {
                     $wire.$set('category', $(this).val());
                 });

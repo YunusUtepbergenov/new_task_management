@@ -130,12 +130,6 @@ class EditTaskModal extends Component
             ? TaskService::categoryColumns($this->category)
             : $baseTask->only(['kpi_category_id', 'score_id']);
 
-        if ($categoryChanged && $categoryColumns['score_id'] === null && $baseTask->total !== null) {
-            $this->addError('category', __('tasks.scored_task_category_locked'));
-
-            return;
-        }
-
         $groupId = $baseTask->group_id;
 
         $newDeadline = Carbon::parse($this->deadline);

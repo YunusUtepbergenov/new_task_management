@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Controllers\DigestController;
+use App\Http\Controllers\KpiExportController;
 use App\Http\Controllers\MailController;
 use App\Http\Controllers\Documents\ArticleController;
 use App\Http\Controllers\Documents\NoteController;
@@ -37,6 +38,10 @@ Route::middleware(['auth'])->group(function () {
     Route::get('journals/{year}/uz', [PageController::class, 'journalUz'])->name('journal.uz');
     Route::get('journal/{id}', [PageController::class, 'journal'])->name('journal');
     Route::get('kpi/table', [PageController::class, 'kpiReport'])->name('kpi');
+    Route::get('kpi/review', [PageController::class, 'kpiReview'])->name('kpi.review');
+    Route::get('kpi/review/{user}', [PageController::class, 'kpiReviewEmployee'])->whereNumber('user')->name('kpi.review.employee');
+    Route::get('kpi/export/{month}/results', [KpiExportController::class, 'results'])->where('month', '\d{4}-\d{2}')->name('kpi.export.results');
+    Route::get('kpi/export/{month}/tasks', [KpiExportController::class, 'tasks'])->where('month', '\d{4}-\d{2}')->name('kpi.export.tasks');
     Route::get('reports/table', [PageController::class, 'reportTable'])->name('table.report');
     Route::get('reports/test', [PageController::class, 'testReport'])->name('report.test');
     Route::get('report/{id}/{start}/{end}', [PageController::class, 'userReport'])->name('user.report');

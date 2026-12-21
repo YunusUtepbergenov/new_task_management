@@ -137,6 +137,49 @@ class RemapKpiCategoriesCommandTest extends TestCase
         $this->assertSame(8.0, (float) $smaller->fresh()->total);
     }
 
+    public function test_leaves_an_important_task_without_a_chosen_item_and_names_it(): void
+    {
+        $this->seed();
+        $this->addOldCategory(47, 1000);
+        $task = $this->createTask(47, '2026-12-10', 300);
+
+        $this->artisan('kpi:remap-categories', ['--by' => $this->deputy()->id])
+            ->expectsOutputToContain('#'.$task->id.' (Задача)')
+            ->assertSuccessful();
+
+        $this->assertSame(47, $task->refresh()->score_id);
+        $this->assertSame(300.0, (float) $task->total);
+    }
+
+    public function test_moves_a_task_given_an_item_by_hand_from_the_item_it_has_once(): void
+    {
+        $this->seed();
+        $indexItem = DB::table('scores')->where('code', '1.5')->value('id');
+        $task = $this->createTask(self::REPORT_ITEM, '2026-12-10', 20);
+        $task->forceFill(['id' => 22158])->save();
+
+        $this->artisan('kpi:remap-categories', ['--by' => $this->deputy()->id])->assertSuccessful();
+        $this->artisan('kpi:remap-categories', ['--by' => $this->deputy()->id])->assertSuccessful();
+
+        $task = Task::findOrFail(22158);
+        $this->assertSame($indexItem, $task->score_id);
+        $this->assertSame(8.0, (float) $task->total);
+        $this->assertSame(1, TaskLog::where('task_id', 22158)->where('action', 'kpi_remapped')->count());
+    }
+
+    public function test_moves_a_repeat_rule_given_an_item_by_hand_from_the_item_it_has(): void
+    {
+        $this->seed();
+        $indexItem = DB::table('scores')->where('code', '1.5')->value('id');
+        $template = $this->createTask(self::REPORT_CATEGORY, '2025-05-30', 30);
+        $repeat = Repeat::create(['task_id' => $template->id, 'score_id' => self::REPORT_ITEM, 'repeat' => 'monthly', 'day' => 10, 'deadline' => '2025-05-30']);
+        $repeat->forceFill(['id' => 230])->save();
+
+        $this->artisan('kpi:remap-categories', ['--by' => $this->deputy()->id])->assertSuccessful();
+
+        $this->assertSame($indexItem, Repeat::findOrFail(230)->score_id);
+    }
+
     public function test_dry_run_saves_nothing(): void
     {
         $this->seed();

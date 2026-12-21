@@ -52,7 +52,9 @@
                     </li>
                 @endif
 
-                <li><a href="{{ route('kpi') }}" wire:navigate.hover><i class="las la-poll"></i><span>{{ __('ui.sidebar.kpi') }}</span></a></li>
+                @can('view', App\Models\KpiPeriod::class)
+                    <li><a href="{{ route('kpi.review') }}" wire:navigate.hover><i class="las la-poll"></i><span>{{ __('ui.sidebar.kpi') }}</span></a></li>
+                @endcan
 
                 <li class="submenu">
                     <a href="#"><i class="fa fa-server" aria-hidden="true"></i><span>{{ __('ui.sidebar.data_analysis') }}</span><span class="menu-arrow"></span></a>
