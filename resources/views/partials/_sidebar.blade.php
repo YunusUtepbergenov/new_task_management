@@ -65,7 +65,7 @@
                         <li>
                             <a href="{{ route('vacations') }}" wire:navigate><span>{{ __('ui.sidebar.vacation_schedule') }}</span></a>
                         </li>
-                        @if (Auth::user()->isDirector() || Auth::user()->isDeputy() || Auth::user()->isHR())
+                        @if (Auth::user()->isDeputy() || Auth::user()->isHR())
                             <li>
                                 <a href="{{ route('attendance') }}" wire:navigate><span>{{ __('ui.sidebar.turnstile') }}</span></a>
                             </li>
