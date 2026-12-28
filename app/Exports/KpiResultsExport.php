@@ -2,15 +2,18 @@
 
 namespace App\Exports;
 
+use App\Models\KpiPeriod;
 use App\Models\KpiPeriodResult;
+use App\Services\KpiCalculator;
 use Illuminate\Support\Collection;
+use PhpOffice\PhpSpreadsheet\Cell\Coordinate;
 use PhpOffice\PhpSpreadsheet\Style\Alignment;
 use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 /**
  * The month's KPI table by sector: each research employee's done tasks, points, special
  * assignments, late tasks, penalty, score and bonus, and what the special assignments score was
- * given for.
+ * given for. Or, by score, one list with the highest score first and a column for the sector.
  */
 class KpiResultsExport extends KpiMonthExport
 {
@@ -21,9 +24,26 @@ class KpiResultsExport extends KpiMonthExport
      */
     private ?Collection $notes = null;
 
+    public function __construct(KpiPeriod $period, private readonly bool $byScore = false)
+    {
+        parent::__construct($period);
+    }
+
+    protected function hasSectorHeadings(): bool
+    {
+        return ! $this->byScore;
+    }
+
+    protected function resultGroups(): Collection
+    {
+        return $this->byScore
+            ? new Collection([app(KpiCalculator::class)->resultsByScore($this->period)])
+            : parent::resultGroups();
+    }
+
     protected function heading(): string
     {
-        return __('kpi.export.results_title', ['month' => $this->period->label()]);
+        return __($this->byScore ? 'kpi.export.results_by_score_title' : 'kpi.export.results_title', ['month' => $this->period->label()]);
     }
 
     protected function columns(): array
@@ -31,6 +51,7 @@ class KpiResultsExport extends KpiMonthExport
         return [
             __('kpi.export.number') => 5,
             __('kpi.review.employee') => 28,
+            ...($this->byScore ? [__('kpi.export.sector') => 36] : []),
             __('kpi.review.tasks_done') => 13,
             __('kpi.review.points') => 11,
             __('kpi.review.special') => 16,
@@ -49,6 +70,7 @@ class KpiResultsExport extends KpiMonthExport
         return $results->values()->map(fn (KpiPeriodResult $result, int $index): array => [
             $index + 1,
             $result->user->name,
+            ...($this->byScore ? [$result->user->sector?->name ?? __('kpi.export.no_sector')] : []),
             $result->done_tasks,
             $result->points,
             $result->special_points,
@@ -66,8 +88,12 @@ class KpiResultsExport extends KpiMonthExport
             return;
         }
 
-        $sheet->getStyle("C{$from}:I{$to}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
-        $sheet->getStyle("C{$from}:I{$to}")->getNumberFormat()->setFormatCode(self::NUMBER_FORMAT);
-        $sheet->getStyle("H{$from}:I{$to}")->getFont()->setBold(true);
+        // The figures run from the done tasks to the bonus, the score and the bonus last.
+        $firstFigure = $this->byScore ? 4 : 3;
+        [$first, $score, $bonus] = array_map(Coordinate::stringFromColumnIndex(...), [$firstFigure, $firstFigure + 5, $firstFigure + 6]);
+
+        $sheet->getStyle("{$first}{$from}:{$bonus}{$to}")->getAlignment()->setHorizontal(Alignment::HORIZONTAL_CENTER);
+        $sheet->getStyle("{$first}{$from}:{$bonus}{$to}")->getNumberFormat()->setFormatCode(self::NUMBER_FORMAT);
+        $sheet->getStyle("{$score}{$from}:{$bonus}{$to}")->getFont()->setBold(true);
     }
 }

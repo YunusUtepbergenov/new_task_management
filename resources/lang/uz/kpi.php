@@ -30,6 +30,10 @@ return [
         'cancel' => 'Бекор қилиш',
         'closed_message' => ':month учун KPI ёпилди.',
         'export_results' => 'KPI жадвали',
+        'export_results_by_score' => 'KPI жадвали (балл бўйича)',
+        'order' => 'Рўйхат тартиби',
+        'by_sector' => 'Секторлар бўйича',
+        'by_score' => 'Балл бўйича',
         'export_tasks' => 'Ходимлар вазифалари',
         'export_sector_tasks' => 'Шўъба топшириқларини юклаш',
 
@@ -83,6 +87,8 @@ return [
 
     'export' => [
         'results_title' => ':month учун KPI',
+        'results_by_score_title' => ':month учун KPI: балл бўйича рейтинг',
+        'sector' => 'Сектор',
         'tasks_title' => ':year йил :month ойи учун ходимлар топшириқлари',
         'sector_tasks_title' => ':year йил :month ойи учун :sector ходимлари топшириқлари',
         'open' => 'Ой очиқ: натижалар :date ҳолатига',

@@ -13,7 +13,8 @@ use Illuminate\Support\Facades\Gate;
 use Livewire\Component;
 
 /**
- * The month's KPI list: every research employee's result, with a page of the tasks behind it.
+ * The month's KPI list: every research employee's result, sector by sector or by score, with a
+ * page of the tasks behind it.
  * The director and deputies review those tasks and close the month; HR and the accountants
  * download the KPI table and every sector's tasks, the research staff their own sector's tasks.
  */
@@ -60,7 +61,10 @@ class KpiReview extends Component
             'period' => $period,
             'olderMonth' => $position ? $months[$position - 1] : null,
             'newerMonth' => $position === false ? null : $months->get($position + 1),
-            'sectors' => $ranking->groupBy(fn (KpiPeriodResult $result): string => $result->user->sector?->name ?? __('kpi.export.no_sector')),
+            'byScore' => $this->isSortedByScore(),
+            'sectors' => $this->isSortedByScore()
+                ? collect(['' => $ranking])->reject->isEmpty()
+                : $ranking->groupBy(fn (KpiPeriodResult $result): string => $result->user->sector?->name ?? __('kpi.export.no_sector')),
             'listQuery' => $this->listQuery(),
             'canExportAll' => Gate::allows('exportAll', KpiPeriod::class),
             'canClose' => Gate::allows('review', KpiPeriod::class) && ! $period->isClosed() && ! $period->month->isFuture(),

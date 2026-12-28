@@ -143,6 +143,24 @@ class KpiReviewTest extends TestCase
             ->assertSeeInOrder([$earlierSector->sector->name, $head->sector->name]);
     }
 
+    public function test_the_list_by_score_puts_the_highest_first_without_sector_headings(): void
+    {
+        $this->seed();
+        $lower = User::factory()->create(['sector_id' => 2, 'name' => 'Ааа']);
+        $higher = User::factory()->create(['sector_id' => 16, 'name' => 'Яяя']);
+        (new KpiCalculator())->giveSpecialScore($this->december(), $lower, 40, $this->deputy());
+        (new KpiCalculator())->giveSpecialScore($this->december(), $higher, 50, $this->deputy());
+        $this->actingAs($this->deputy());
+
+        Livewire::test(KpiReview::class)
+            ->assertSeeHtml('kp-sector-row')
+            ->set('sort', 'score')
+            ->assertDontSeeHtml('kp-sector-row')
+            ->assertSeeInOrder([$higher->name, $higher->sector->name, $lower->name])
+            ->assertSeeHtml(e(route('kpi.review.employee', ['user' => $higher->id, 'month' => '2026-12', 'sort' => 'score'])))
+            ->assertSeeHtml(e(route('kpi.export.results', ['month' => '2026-12', 'sort' => 'score'])));
+    }
+
     public function test_an_unknown_month_shows_the_month_being_scored(): void
     {
         $this->seed();

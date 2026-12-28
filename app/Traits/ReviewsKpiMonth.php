@@ -10,8 +10,8 @@ use Livewire\Attributes\Computed;
 use Livewire\Attributes\Url;
 
 /**
- * The month a KPI review page shows and the employees it lists, sector by sector, so an
- * employee's page steps through the same employees as the list.
+ * The month a KPI review page shows and the employees it lists, sector by sector or by score, so
+ * an employee's page steps through the same employees as the list.
  */
 trait ReviewsKpiMonth
 {
@@ -20,6 +20,13 @@ trait ReviewsKpiMonth
      */
     #[Url(except: '')]
     public string $month = '';
+
+    /**
+     * How the employees are listed: "score" for one list with the highest score first, anything
+     * else for sector by sector.
+     */
+    #[Url(except: '')]
+    public string $sort = '';
 
     #[Computed]
     public function period(): KpiPeriod
@@ -32,14 +39,23 @@ trait ReviewsKpiMonth
     }
 
     /**
-     * Every employee's result for the month, sector by sector.
+     * Every employee's result for the month, in the order of the list.
      *
      * @return Collection<int, KpiPeriodResult>
      */
     #[Computed]
     public function ranking(): Collection
     {
-        return app(KpiCalculator::class)->resultsBySector($this->period);
+        $calculator = app(KpiCalculator::class);
+
+        return $this->isSortedByScore()
+            ? $calculator->resultsByScore($this->period)
+            : $calculator->resultsBySector($this->period);
+    }
+
+    protected function isSortedByScore(): bool
+    {
+        return $this->sort === 'score';
     }
 
     /**
@@ -51,12 +67,12 @@ trait ReviewsKpiMonth
     }
 
     /**
-     * The URL query that brings back this month.
+     * The URL query that brings back this month and order.
      *
-     * @return array{month: string}
+     * @return array{month: string, sort?: string}
      */
     protected function listQuery(): array
     {
-        return ['month' => $this->month];
+        return ['month' => $this->month] + ($this->isSortedByScore() ? ['sort' => 'score'] : []);
     }
 }

@@ -151,8 +151,8 @@ abstract class KpiMonthExport extends DefaultValueBinder implements FromArray, W
             array_keys($this->columns()),
         ];
 
-        foreach ($this->resultsBySector() as $sectorName => $results) {
-            if ($this->sectorId === null) {
+        foreach ($this->resultGroups() as $sectorName => $results) {
+            if ($this->hasSectorHeadings()) {
                 $this->rowMarks[count($rows) + 1] = ['type' => 'sector'];
                 $rows[] = [$sectorName];
             }
@@ -181,11 +181,19 @@ abstract class KpiMonthExport extends DefaultValueBinder implements FromArray, W
     }
 
     /**
+     * Whether each group of results follows under its sector's name.
+     */
+    protected function hasSectorHeadings(): bool
+    {
+        return $this->sectorId === null;
+    }
+
+    /**
      * The month's results grouped by sector.
      *
      * @return Collection<string, Collection<int, KpiPeriodResult>>
      */
-    private function resultsBySector(): Collection
+    protected function resultGroups(): Collection
     {
         return app(KpiCalculator::class)->resultsBySector($this->period)
             ->when($this->sectorId !== null, fn (Collection $results) => $results->where('user.sector_id', $this->sectorId))

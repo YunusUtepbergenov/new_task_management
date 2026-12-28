@@ -31,8 +31,8 @@
             </div>
 
             @if ($canExportAll)
-                <a class="kp-btn" href="{{ route('kpi.export.results', $monthParameter) }}" download>
-                    <i class="fa fa-download"></i> {{ __('kpi.review.export_results') }}
+                <a class="kp-btn" href="{{ route('kpi.export.results', ['month' => $monthParameter] + ($byScore ? ['sort' => 'score'] : [])) }}" download>
+                    <i class="fa fa-download"></i> {{ $byScore ? __('kpi.review.export_results_by_score') : __('kpi.review.export_results') }}
                 </a>
                 <a class="kp-btn" href="{{ route('kpi.export.tasks', $monthParameter) }}" download>
                     <i class="fa fa-download"></i> {{ __('kpi.review.export_tasks') }}
@@ -69,8 +69,14 @@
     @enderror
 
     <section class="kp-card">
+        <div class="kp-card-head">
+            <div class="kp-switch" role="group" aria-label="{{ __('kpi.review.order') }}">
+                <button type="button" class="kp-switch-option" wire:click="$set('sort', '')" aria-pressed="{{ $byScore ? 'false' : 'true' }}">{{ __('kpi.review.by_sector') }}</button>
+                <button type="button" class="kp-switch-option" wire:click="$set('sort', 'score')" aria-pressed="{{ $byScore ? 'true' : 'false' }}">{{ __('kpi.review.by_score') }}</button>
+            </div>
+        </div>
 
-        <table class="kp-table kp-table--ranking">
+        <table class="kp-table kp-table--ranking {{ $byScore ? 'kp-table--by-score' : '' }}">
             <thead>
                 <tr>
                     <th scope="col" class="kp-col-rank">#</th>
@@ -85,15 +91,20 @@
                 </tr>
             </thead>
             @forelse ($sectors as $sector => $results)
-                <tbody wire:key="kp-sector-{{ $results->first()->user->sector_id }}">
-                    <tr class="kp-sector-row">
-                        <th scope="rowgroup" colspan="9">{{ $sector }}</th>
-                    </tr>
+                <tbody wire:key="{{ $byScore ? 'kp-by-score' : 'kp-sector-'.$results->first()->user->sector_id }}">
+                    @if (! $byScore)
+                        <tr class="kp-sector-row">
+                            <th scope="rowgroup" colspan="9">{{ $sector }}</th>
+                        </tr>
+                    @endif
                     @foreach ($results as $result)
                         <tr wire:key="kp-row-{{ $result->user_id }}">
                             <td class="kp-col-rank">{{ $loop->iteration }}</td>
                             <td class="kp-col-name">
                                 <a class="kp-row-link" href="{{ route('kpi.review.employee', ['user' => $result->user_id] + $listQuery) }}" wire:navigate>{{ $result->user->name }}</a>
+                                @if ($byScore)
+                                    <div class="kp-row-sector">{{ $result->user->sector?->name }}</div>
+                                @endif
                             </td>
                             <td class="kp-num kp-col-done {{ $result->done_tasks ? '' : 'is-zero' }}">{{ $result->done_tasks }}</td>
                             <td class="kp-num kp-col-points {{ $result->points ? '' : 'is-zero' }}">{{ $number($result->points) }}</td>

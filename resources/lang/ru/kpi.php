@@ -30,6 +30,10 @@ return [
         'cancel' => 'Отмена',
         'closed_message' => 'KPI за :month закрыт.',
         'export_results' => 'Таблица KPI',
+        'export_results_by_score' => 'Таблица KPI по баллам',
+        'order' => 'Порядок списка',
+        'by_sector' => 'По секторам',
+        'by_score' => 'По баллам',
         'export_tasks' => 'Задачи сотрудников',
         'export_sector_tasks' => 'Задачи сектора',
 
@@ -83,6 +87,8 @@ return [
 
     'export' => [
         'results_title' => 'KPI за :month',
+        'results_by_score_title' => 'KPI за :month: рейтинг по баллам',
+        'sector' => 'Сектор',
         'tasks_title' => 'Задачи сотрудников за :month :year года',
         'sector_tasks_title' => 'Задачи сотрудников за :month :year года: :sector',
         'open' => 'Месяц открыт: итоги на :date',

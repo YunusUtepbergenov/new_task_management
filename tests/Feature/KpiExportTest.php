@@ -113,6 +113,26 @@ class KpiExportTest extends TestCase
         $this->assertLessThan($rowOf($sectorThree), $headingOf($sectorThree));
     }
 
+    public function test_the_kpi_table_by_score_is_one_list_with_the_highest_first(): void
+    {
+        $this->seed();
+        $lower = User::factory()->create(['name' => 'Каримов Азиз', 'sector_id' => 2]);
+        $higher = User::factory()->create(['name' => 'Юсупова Нигора', 'sector_id' => 3]);
+        (new KpiCalculator())->giveSpecialScore($this->december(), $lower, 40, $this->deputy());
+        (new KpiCalculator())->giveSpecialScore($this->december(), $higher, 50, $this->deputy());
+        Excel::fake();
+
+        $this->actingAs($this->deputy())->get(route('kpi.export.results', ['month' => '2026-12', 'sort' => 'score']))->assertOk();
+
+        Excel::assertDownloaded('KPI_2026-12_by_score.xlsx', function (KpiResultsExport $export) use ($lower, $higher): bool {
+            $rows = $this->body($export);
+
+            return array_slice($rows[0], 0, 3) === [1, $higher->name, $higher->sector->name]
+                && array_slice($rows[1], 0, 3) === [2, $lower->name, $lower->sector->name]
+                && collect($rows)->every(fn (array $row): bool => count($row) === 11);
+        });
+    }
+
     public function test_the_tasks_file_lists_each_employee_score_and_tasks(): void
     {
         $this->seed();

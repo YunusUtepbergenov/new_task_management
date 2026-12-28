@@ -73,6 +73,21 @@ class KpiCalculator
     }
 
     /**
+     * The month's results as one list, the highest score first, then by name.
+     *
+     * @return Collection<int, KpiPeriodResult>
+     */
+    public function resultsByScore(KpiPeriod $period): Collection
+    {
+        return $this->results($period)
+            ->sortBy([
+                fn (KpiPeriodResult $a, KpiPeriodResult $b): int => $b->score <=> $a->score,
+                fn (KpiPeriodResult $a, KpiPeriodResult $b): int => strcmp($a->user->name, $b->user->name),
+            ])
+            ->values();
+    }
+
+    /**
      * What the month takes from one employee: the tasks whose scores it counts, the late tasks
      * it takes points for, the penalties deputies gave in it and the category-12 score.
      *
