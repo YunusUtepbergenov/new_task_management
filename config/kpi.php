@@ -78,4 +78,16 @@ return [
 
     'max_bonus_percent' => 50,
 
+    /*
+    |--------------------------------------------------------------------------
+    | Show the Bonus
+    |--------------------------------------------------------------------------
+    |
+    | Whether the KPI list and the KPI table show the bonus percent. Its
+    | calculation is not final yet, so the column stays empty until it is.
+    |
+    */
+
+    'show_bonus' => false,
+
 ];

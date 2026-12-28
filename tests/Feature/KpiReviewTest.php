@@ -177,7 +177,12 @@ class KpiReviewTest extends TestCase
         Livewire::test(KpiReview::class)
             ->assertSee(__('kpi.review.close_special', ['given' => 1, 'total' => (new KpiCalculator())->results($this->december())->count()]))
             ->assertSee($special->name)
-            ->assertSeeHtmlInOrder([$special->name, 'kp-col-special', '>30</td>', 'kp-col-score', '>30</td>', 'kp-col-bonus', '>15&nbsp;%</td>']);
+            ->assertSeeHtmlInOrder([$special->name, 'kp-col-special', '>30</td>', 'kp-col-score', '>30</td>', 'kp-col-bonus', '></td>'])
+            ->assertDontSeeHtml('>15&nbsp;%</td>');
+
+        config(['kpi.show_bonus' => true]);
+
+        Livewire::test(KpiReview::class)->assertSeeHtml('>15&nbsp;%</td>');
     }
 
     public function test_a_deputy_closes_the_month(): void

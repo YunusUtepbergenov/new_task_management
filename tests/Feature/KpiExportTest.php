@@ -93,7 +93,7 @@ class KpiExportTest extends TestCase
             $karimov = collect($rows)->first(fn (array $row): bool => ($row[1] ?? null) === 'Каримов Азиз');
 
             return str_starts_with($export->array()[0][0], __('kpi.export.results_title', ['month' => 'Декабрь 2026'])."\n(")
-                && $karimov === [$karimov[0], 'Каримов Азиз', 1, 20.0, 30.0, 0, 0, 50.0, 25.0, '=Доклад для Сената']
+                && $karimov === [$karimov[0], 'Каримов Азиз', 1, 20.0, 30.0, 0, 0, 50.0, null, '=Доклад для Сената']
                 && collect($rows)->contains(fn (array $row): bool => ($row[1] ?? null) === $yusupova->name);
         });
     }

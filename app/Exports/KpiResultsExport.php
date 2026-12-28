@@ -55,7 +55,7 @@ class KpiResultsExport extends KpiMonthExport
             $result->late_tasks,
             $result->penalty ? -$result->penalty : 0,
             $result->score,
-            $result->bonus_percent,
+            config('kpi.show_bonus') ? $result->bonus_percent : null,
             $this->notes->get($result->user_id),
         ])->all();
     }

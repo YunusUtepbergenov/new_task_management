@@ -100,7 +100,11 @@
                             <td class="kp-num kp-col-special {{ $result->special_points ? '' : 'is-zero' }}">{{ $result->special_points ? $number($result->special_points) : '—' }}</td>
                             <td class="kp-num kp-col-penalty {{ $result->penalty ? 'is-minus' : 'is-zero' }}">{{ $result->penalty ? '−'.$number($result->penalty) : '—' }}</td>
                             <td class="kp-num kp-col-score {{ $result->score < 0 ? 'is-minus' : '' }} {{ $result->score == 0 ? 'is-zero' : '' }}">{{ $number($result->score) }}</td>
-                            <td class="kp-num kp-col-bonus {{ $result->bonus_percent >= $maxBonus ? 'is-full' : '' }} {{ $result->bonus_percent ? '' : 'is-zero' }}">{{ $number($result->bonus_percent) }}&nbsp;%</td>
+                            @if (config('kpi.show_bonus'))
+                                <td class="kp-num kp-col-bonus {{ $result->bonus_percent >= $maxBonus ? 'is-full' : '' }} {{ $result->bonus_percent ? '' : 'is-zero' }}">{{ $number($result->bonus_percent) }}&nbsp;%</td>
+                            @else
+                                <td class="kp-num kp-col-bonus"></td>
+                            @endif
                             <td class="kp-col-go" aria-hidden="true"><i class="fa fa-angle-right"></i></td>
                         </tr>
                     @endforeach
