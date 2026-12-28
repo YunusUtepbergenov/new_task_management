@@ -85,14 +85,12 @@ Route::middleware(['auth'])->group(function () {
         Route::get('{mailDocument}/edit', 'edit')->name('edit');
     });
 
-    Route::put('task/change/status/{id}', [TaskController::class, 'changeStatus'])->name('change.status');
-
     Route::resource('project', ProjectController::class)->only([
         'store', 'update'
     ]);
 
     Route::resource('task', TaskController::class)->only([
-        'store', 'destroy',
+        'store',
     ]);
 
     Route::resource('articles', ArticleController::class)->only([
@@ -117,8 +115,6 @@ Route::middleware(['auth'])->group(function () {
     Route::post('task/search', [TaskController::class, 'searchTasks'])->name('task.search');
     Route::post('change/profile/picture', [UserController::class, 'changeProfilePicture'])->name('profile.change');
     Route::post('upload/scraper', [ResearchController::class, 'storeScrape'])->name('scrape.upload');
-
-    Route::delete('task/repeat/destroy/{id}', [TaskController::class, 'destroyRepeat'])->name('repeat.delete');
 
     Route::post('tasks/bulk-store', [TaskController::class, 'bulkStore'])->name('tasks.bulk_store');
     Route::get('/reports/weekly-tasks', [TaskController::class, 'exportWeeklyTasks'])->middleware('can:export-organization')->name('tasks.weekly_report');

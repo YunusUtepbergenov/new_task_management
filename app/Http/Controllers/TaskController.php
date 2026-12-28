@@ -6,10 +6,8 @@ use Illuminate\Support\Facades\Gate;
 use App\Events\TaskCreatedEvent;
 use App\Exports\WeeklyTasksExport;
 use App\Models\File;
-use App\Models\Repeat;
 use App\Models\Task;
 use App\Models\TaskLog;
-use App\Models\TaskUser;
 use App\Models\TelegramDb;
 use App\Models\User;
 use App\Traits\DownloadsPrivateFiles;
@@ -232,85 +230,6 @@ class TaskController extends Controller
                 }
             }
         }
-    }
-
-
-    public function destroy($id)
-    {
-        $task = Task::where('id', $id)->first();
-
-        $tasksToDelete = $task->group_id
-            ? Task::where('group_id', $task->group_id)->get()
-            : collect([$task]);
-
-        foreach ($tasksToDelete as $t) {
-            $executers = TaskUser::where('task_id', $t->id)->get();
-            foreach ($executers as $executer) {
-                $executer->delete();
-            }
-
-            if ($t->response) {
-                if ($t->response->filename) {
-                    Storage::delete('files/responses/' . $t->response->filename);
-                }
-                $t->response->delete();
-            }
-
-            if ($t->files) {
-                foreach ($t->files as $file) {
-                    Storage::delete('files/' . $file->name);
-                    $file->delete();
-                }
-            }
-
-            if ($t->repeat) {
-                $t->repeat->delete();
-            }
-
-            $t->delete();
-        }
-
-        return back();
-    }
-
-    public function destroyRepeat($id){
-        $repeat = Repeat::where('id', $id)->first();
-        if($repeat)
-            $repeat->delete();
-
-        $tasks = Task::where('repeat_id', $repeat->id)->get();
-
-        foreach($tasks as $task){
-            $task->update([
-                'repeat_id' => Null
-            ]);
-        }
-
-        return back();
-    }
-
-    public function changeStatus(Request $request, $id){
-        $task = Task::where('id', $id)->first();
-
-        if($request->status == "Started"){
-            $task->update(['status' => "Выполняется"]);
-            TaskLog::create([
-                'task_id' => $task->id,
-                'user_id' => auth()->id(),
-                'action' => 'status_changed',
-                'description' => 'Статус изменён на: Выполняется',
-            ]);
-        }
-        else if($request->status == "Submitted"){
-            $task->update(['status' => "Ждет подтверждения"]);
-            TaskLog::create([
-                'task_id' => $task->id,
-                'user_id' => auth()->id(),
-                'action' => 'status_changed',
-                'description' => 'Статус изменён на: Ждет подтверждения',
-            ]);
-        }
-        return redirect()->back();
     }
 
     public function getTaskInfo($id){
