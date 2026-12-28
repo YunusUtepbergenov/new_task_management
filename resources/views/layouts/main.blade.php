@@ -221,6 +221,7 @@
 		<!-- Select2 JS -->
 		<script src="{{ asset('assets/js/select2.min.js') }}" data-navigate-once></script>
         <script src="{{ asset('js/task-category-select.js') }}?v={{ filemtime(public_path('js/task-category-select.js')) }}" data-navigate-once></script>
+        <script src="{{ asset('js/modal-select-guard.js') }}?v={{ filemtime(public_path('js/modal-select-guard.js')) }}" data-navigate-once></script>
         <script src="https://cdnjs.cloudflare.com/ajax/libs/toastr.js/2.1.4/toastr.min.js" integrity="sha512-lbwH47l/tPXJYG9AcFNoJaTMhGvYWhVM9YI43CT+uteTRRaiLCui8snIgyAN8XWgNjNhCqlAUdzZptso6OCoFQ==" crossorigin="anonymous" referrerpolicy="no-referrer" data-navigate-once></script>
 		<!-- Datetimepicker JS -->
 		<script src="{{ asset('assets/js/moment.min.js') }}" data-navigate-once></script>
