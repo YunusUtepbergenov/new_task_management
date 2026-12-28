@@ -15,7 +15,7 @@ use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
 
 /**
- * Monthly KPI of the research staff under the 2026 methodology.
+ * Monthly KPI of the research staff and the journal's editors under the 2026 methodology.
  *
  * A month counts the scores of the confirmed tasks due in it, and of those due earlier but
  * confirmed after their own month closed, and the category-12 score a deputy gave for it. It
@@ -51,17 +51,19 @@ class KpiCalculator
     }
 
     /**
-     * The month's results in the order of the sectors, each sector's employees by role, the head
-     * first, then by name.
+     * The month's results in the order of the sectors, each sector's employees by role as the
+     * config lists the roles, the head or senior editor first, then by name.
      *
      * @return Collection<int, KpiPeriodResult>
      */
     public function resultsBySector(KpiPeriod $period): Collection
     {
+        $roleOrder = array_flip(config('kpi.staff_role_ids'));
+
         return $this->results($period)
             ->sortBy([
                 fn (KpiPeriodResult $a, KpiPeriodResult $b): int => ($a->user->sector_id ?? PHP_INT_MAX) <=> ($b->user->sector_id ?? PHP_INT_MAX),
-                fn (KpiPeriodResult $a, KpiPeriodResult $b): int => $a->user->role_id <=> $b->user->role_id,
+                fn (KpiPeriodResult $a, KpiPeriodResult $b): int => ($roleOrder[$a->user->role_id] ?? PHP_INT_MAX) <=> ($roleOrder[$b->user->role_id] ?? PHP_INT_MAX),
                 fn (KpiPeriodResult $a, KpiPeriodResult $b): int => strcmp($a->user->name, $b->user->name),
             ])
             ->values();
@@ -284,7 +286,8 @@ class KpiCalculator
     }
 
     /**
-     * The employees KPI is calculated for: the research staff not on leave.
+     * The employees KPI is calculated for: the research staff and the journal's editors not on
+     * leave.
      *
      * @return Collection<int, User>
      */

@@ -17,24 +17,24 @@ class KpiPeriodPolicy
 
     /**
      * Who opens the month's KPI list and each employee's tasks behind it: those who review it,
-     * HR and the accountants, who pay the bonus, and the research staff, whose KPI it is. Only
-     * reviewers change anything.
+     * HR and the accountants, who pay the bonus, and the staff whose KPI it is. Only reviewers
+     * change anything.
      */
     public function view(User $user): bool
     {
-        return $this->exportAll($user) || $this->isResearchStaff($user);
+        return $this->exportAll($user) || $this->hasKpi($user);
     }
 
     /**
      * Who downloads the KPI table and every sector's tasks: the director, deputies, HR and the
-     * accountants. The research staff download their own sector's tasks only.
+     * accountants. The staff whose KPI it is download their own sector's tasks only.
      */
     public function exportAll(User $user): bool
     {
         return $user->canExportOrganizationData();
     }
 
-    private function isResearchStaff(User $user): bool
+    private function hasKpi(User $user): bool
     {
         return $user->sector_id !== null && in_array((int) $user->role_id, config('kpi.staff_role_ids'), true);
     }

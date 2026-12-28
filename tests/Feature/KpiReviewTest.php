@@ -117,6 +117,18 @@ class KpiReviewTest extends TestCase
             ->assertSeeHtml('href="'.route('kpi.review.employee', ['user' => $this->researcher()->id, 'month' => '2026-12']).'"');
     }
 
+    public function test_the_journal_editors_are_listed_with_the_senior_editor_first_and_open_the_list(): void
+    {
+        $this->seed();
+        $webEditor = User::factory()->create(['sector_id' => 11, 'role_id' => 15, 'name' => 'Ааа']);
+        $seniorEditor = User::factory()->create(['sector_id' => 11, 'role_id' => 18, 'name' => 'Яяя']);
+        $this->actingAs($webEditor);
+
+        $this->get(route('kpi.review'))->assertOk();
+        Livewire::test(KpiReview::class)->assertViewHas('sectors', fn ($sectors): bool => $sectors->collapse()->pluck('user_id')
+            ->intersect([$webEditor->id, $seniorEditor->id])->values()->all() === [$seniorEditor->id, $webEditor->id]);
+    }
+
     public function test_the_list_goes_sector_by_sector_under_its_name_with_the_head_first(): void
     {
         $this->seed();

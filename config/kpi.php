@@ -19,12 +19,15 @@ return [
     | Staff
     |--------------------------------------------------------------------------
     |
-    | Roles whose monthly KPI is calculated: the research staff, that is
-    | sector heads and chief and leading researchers.
+    | Roles whose monthly KPI is calculated, in the order a sector lists them:
+    | the research staff, that is sector heads (2) and chief (3) and leading
+    | (4) researchers, and the editorial staff of the journal "Экономическое
+    | обозрение": the senior editor (18), the literary (16) and web (15)
+    | editors and the layout engineer (17).
     |
     */
 
-    'staff_role_ids' => [2, 3, 4],
+    'staff_role_ids' => [2, 3, 4, 18, 16, 15, 17],
 
     /*
     |--------------------------------------------------------------------------
