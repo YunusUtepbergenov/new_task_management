@@ -2,12 +2,16 @@
 
 namespace Tests\Feature;
 
+use App\Events\TaskConfirmedEvent;
+use App\Events\TaskSubmittedEvent;
 use App\Livewire\OrderedTable;
 use App\Livewire\Reports\WeeklyTasksOverview;
 use App\Livewire\ViewModal;
+use App\Models\Response;
 use App\Models\Task;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Event;
 use Illuminate\Support\Str;
 use Livewire\Livewire;
 use Livewire\LivewireManager;
@@ -207,5 +211,91 @@ class GroupedTaskConsistencyTest extends TestCase
         // Modal should resolve to the first task, whose status is NOT 'Ждет подтверждения'.
         $modal->assertSet('taskId', $firstTask->id);
         $this->assertNotEquals('Ждет подтверждения', $firstTask->fresh()->status);
+    }
+
+    /**
+     * The head scores the whole group while only the first member has submitted; the second
+     * member's later submission must not take their score out of the KPI.
+     */
+    public function test_a_member_submitting_after_the_group_was_scored_keeps_the_score(): void
+    {
+        $this->seed();
+        [$creator, $second, $firstTask, $secondTask] = $this->groupWithFirstMemberSubmitted();
+
+        $this->actingAs($creator);
+        Livewire::test(ViewModal::class)
+            ->call('taskClicked', $firstTask->id)
+            ->set("groupScores.{$firstTask->id}", 1)
+            ->set("groupScores.{$secondTask->id}", 2)
+            ->call('taskConfirmed', $firstTask->id)
+            ->assertSet('errorMsg', null);
+
+        $this->submitAs($second, $secondTask);
+
+        $secondTask->refresh();
+        $this->assertSame('Выполнено', $secondTask->status);
+        $this->assertEquals(2, $secondTask->total);
+        $this->assertNotNull($secondTask->response);
+    }
+
+    /**
+     * A scored task that an earlier late submission sent back to waiting is confirmed again once
+     * its employee takes the work back and submits it anew.
+     */
+    public function test_resubmitting_a_scored_task_left_waiting_confirms_it_again(): void
+    {
+        $this->seed();
+        [, $second, , $secondTask] = $this->groupWithFirstMemberSubmitted();
+        $secondTask->update(['status' => 'Ждет подтверждения', 'total' => 2]);
+        Response::create(['task_id' => $secondTask->id, 'user_id' => $second->id, 'description' => 'Готово']);
+
+        $this->actingAs($second);
+        Livewire::test(ViewModal::class)
+            ->call('taskClicked', $secondTask->id)
+            ->call('reSubmit', $secondTask->id);
+        $this->submitAs($second, $secondTask);
+
+        $this->assertSame('Выполнено', $secondTask->fresh()->status);
+    }
+
+    public function test_work_not_scored_or_sent_back_still_waits_for_confirmation(): void
+    {
+        $this->seed();
+        [, $second, , $secondTask] = $this->groupWithFirstMemberSubmitted();
+
+        $this->submitAs($second, $secondTask);
+        $this->assertSame('Ждет подтверждения', $secondTask->fresh()->status);
+
+        $secondTask->fresh()->response->delete();
+        $secondTask->update(['status' => 'Дорабатывается', 'total' => 2]);
+
+        $this->submitAs($second, $secondTask);
+        $this->assertSame('Ждет подтверждения', $secondTask->fresh()->status);
+    }
+
+    /**
+     * @return array{User, User, Task, Task} the creator, the second member and both tasks
+     */
+    private function groupWithFirstMemberSubmitted(): array
+    {
+        Event::fake([TaskSubmittedEvent::class, TaskConfirmedEvent::class]);
+
+        $creator = User::where('role_id', 2)->first();
+        $members = User::whereIn('role_id', [3, 4])->take(2)->get();
+        [$firstTask, $secondTask] = $this->createGroupedTask($creator, $members->all(), ['score_id' => 101])['tasks'];
+        $firstTask->update(['status' => 'Ждет подтверждения']);
+
+        return [$creator, $members[1], $firstTask, $secondTask];
+    }
+
+    private function submitAs(User $user, Task $task): void
+    {
+        $this->actingAs($user);
+
+        Livewire::test(ViewModal::class)
+            ->call('taskClicked', $task->id)
+            ->set('description', 'Работа выполнена')
+            ->call('storeResponse')
+            ->assertHasNoErrors();
     }
 }

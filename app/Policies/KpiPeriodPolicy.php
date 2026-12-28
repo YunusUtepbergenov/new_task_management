@@ -7,8 +7,8 @@ use App\Models\User;
 class KpiPeriodPolicy
 {
     /**
-     * The director and deputies review the month's KPI: they open an employee's tasks, penalize
-     * tasks that should not have scored, change scores and close the month.
+     * The director and deputies review the month's KPI: they penalize tasks that should not have
+     * scored, change scores and close the month.
      */
     public function review(User $user): bool
     {
@@ -16,8 +16,9 @@ class KpiPeriodPolicy
     }
 
     /**
-     * Who opens the month's KPI list: those who review it, HR and the accountants, who pay the
-     * bonus, and the research staff, whose KPI it is. Only reviewers change anything.
+     * Who opens the month's KPI list and each employee's tasks behind it: those who review it,
+     * HR and the accountants, who pay the bonus, and the research staff, whose KPI it is. Only
+     * reviewers change anything.
      */
     public function view(User $user): bool
     {

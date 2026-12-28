@@ -15,9 +15,9 @@ use PHPUnit\Framework\Attributes\DataProvider;
 use Tests\TestCase;
 
 /**
- * An employee's page in the KPI month review: the director and deputies go through the
- * employee's counted and late tasks, take points for tasks that should not have scored, and
- * step to the previous or next employee of the list.
+ * An employee's page in the KPI month review: everyone who opens the list sees the employee's
+ * counted and late tasks and steps to the previous or next employee; only the director and
+ * deputies take points for tasks that should not have scored or change scores.
  */
 class KpiReviewEmployeeTest extends TestCase
 {
@@ -73,15 +73,52 @@ class KpiReviewEmployeeTest extends TestCase
         return Livewire::withQueryParams($query)->test(KpiReviewEmployee::class, ['user' => $employee]);
     }
 
-    public function test_only_the_director_and_deputies_open_an_employee_page(): void
+    public function test_everyone_who_opens_the_list_opens_an_employee_page(): void
     {
         $this->seed();
         $page = route('kpi.review.employee', $this->researcher());
 
-        $this->actingAs(User::factory()->create())->get($page)->assertForbidden();
-        $this->actingAs(User::factory()->head()->create())->get($page)->assertForbidden();
-        $this->actingAs(User::factory()->deputy()->create())->get($page)->assertOk();
-        $this->actingAs(User::factory()->director()->create())->get($page)->assertOk();
+        foreach ([User::factory()->create(), User::factory()->head()->create(), User::factory()->create(['role_id' => 7]), User::factory()->create(['role_id' => 5]), User::factory()->deputy()->create(), User::factory()->director()->create()] as $user) {
+            $this->actingAs($user)->get($page)->assertOk();
+        }
+
+        $this->actingAs(User::factory()->mailer()->create())->get($page)->assertForbidden();
+    }
+
+    public function test_others_see_the_tasks_without_any_changes(): void
+    {
+        $this->seed();
+        $task = $this->ownTask();
+        $penalized = $this->ownTask(['name' => 'Доклад о внешней торговле']);
+        $late = $this->ownTask(['name' => 'Обзор цен на зерно', 'status' => 'Выполняется', 'overdue' => 1, 'total' => null]);
+        KpiPenalty::factory()->create([
+            'kpi_period_id' => $this->december()->id,
+            'user_id' => $penalized->user_id,
+            'task_id' => $penalized->id,
+            'created_by' => $this->deputy()->id,
+        ]);
+        $this->actingAs(User::factory()->create());
+
+        $this->page($this->researcher(), ['month' => '2026-12'])
+            ->assertSee([$task->name, $penalized->name, $late->name])
+            ->assertDontSeeHtml('wire:click="penalize(')
+            ->assertDontSeeHtml('wire:click="withdrawPenalty(')
+            ->assertDontSeeHtml('changeScore')
+            ->assertDontSeeHtml('giveSpecialScore')
+            ->assertDontSeeHtml('wire:click="deleteTask(');
+    }
+
+    public function test_only_a_deputy_deletes_a_task_even_one_the_viewer_created(): void
+    {
+        $this->seed();
+        $task = $this->ownTask();
+        $this->actingAs($this->researcher());
+
+        $this->page($this->researcher())
+            ->call('deleteTask', $task->id)
+            ->assertForbidden();
+
+        $this->assertModelExists($task);
     }
 
     public function test_only_the_research_staff_have_a_page(): void
@@ -101,7 +138,7 @@ class KpiReviewEmployeeTest extends TestCase
         $this->actingAs($this->deputy());
 
         $this->page($this->researcher())
-            ->assertSee([$this->researcher()->name, $counted->name, __('kpi.review.own_task'), $late->name])
+            ->assertSee([$this->researcher()->name, $counted->name, $late->name])
             ->assertSeeHtml('href="'.route('kpi.review', ['month' => '2026-12']).'"');
     }
 
@@ -130,39 +167,45 @@ class KpiReviewEmployeeTest extends TestCase
             : $page->assertDontSee(__('kpi.review.done_late'));
     }
 
-    public function test_the_pager_steps_through_the_list_best_score_first(): void
+    /**
+     * Three leading researchers of the last research sector, named to close the list, the last
+     * of them with the best score.
+     *
+     * @return list<User>
+     */
+    private function lastThreeOfTheList(): array
     {
-        $this->seed();
-        [$first, $second, $third] = collect([300, 200, 100])->map(function (int $points): User {
-            $employee = User::factory()->create();
+        return collect([1 => 100, 2 => 200, 3 => 300])->map(function (int $points, int $number): User {
+            $employee = User::factory()->create(['sector_id' => 16, 'role_id' => 4, 'name' => 'Яяя '.$number]);
             $this->ownTask(['total' => $points], $employee);
 
             return $employee;
-        })->all();
+        })->values()->all();
+    }
+
+    public function test_the_pager_steps_through_the_list_sector_by_sector(): void
+    {
+        $this->seed();
+        [$first, $second, $third] = $this->lastThreeOfTheList();
         $this->actingAs($this->deputy());
         $pageOf = fn (User $employee): string => 'href="'.e(route('kpi.review.employee', ['user' => $employee->id, 'month' => '2026-12'])).'"';
         $total = (new KpiCalculator())->results($this->december())->count();
 
         $this->page($second)
-            ->assertSee(__('kpi.review.position', ['position' => 2, 'total' => $total]))
+            ->assertSee(__('kpi.review.position', ['position' => $total - 1, 'total' => $total]))
             ->assertSeeHtml($pageOf($first))
             ->assertSeeHtml($pageOf($third))
             ->assertSeeHtml('href="'.e(route('kpi.review', ['month' => '2026-12'])).'"');
 
-        $this->page($first)
-            ->assertSee(__('kpi.review.position', ['position' => 1, 'total' => $total]))
-            ->assertDontSeeHtml('x-ref="previous"');
+        $this->page($third)
+            ->assertSee(__('kpi.review.position', ['position' => $total, 'total' => $total]))
+            ->assertDontSeeHtml('x-ref="next"');
     }
 
-    public function test_the_pager_keeps_its_place_when_a_penalty_moves_the_employee_down(): void
+    public function test_the_pager_keeps_its_place_after_a_penalty(): void
     {
         $this->seed();
-        [$first, $second, $third] = collect([30, 20, 15])->map(function (int $points): User {
-            $employee = User::factory()->create();
-            $this->ownTask(['total' => $points], $employee);
-
-            return $employee;
-        })->all();
+        [$first, $second, $third] = $this->lastThreeOfTheList();
         $this->actingAs($this->deputy());
         $pageOf = fn (User $employee): string => 'href="'.route('kpi.review.employee', ['user' => $employee->id, 'month' => '2026-12']).'"';
 
@@ -281,13 +324,13 @@ class KpiReviewEmployeeTest extends TestCase
         $this->actingAs($this->deputy());
         $page = $this->page($this->researcher());
 
-        $page->call('giveSpecialScore', '35')
+        $page->call('giveSpecialScore', '35', 'Подготовил доклад для Сената')
             ->assertHasNoErrors()
             ->assertReturned(true)
-            ->assertSeeHtml('<span class="kp-sum-value">35</span>')
+            ->assertSeeHtml("x-data=\"{ value: '35', note: ")
             ->assertSee($this->deputy()->short_name);
 
-        $this->assertDatabaseHas('kpi_special_scores', ['kpi_period_id' => $this->december()->id, 'user_id' => $this->researcher()->id, 'points' => 35, 'given_by' => $this->deputy()->id]);
+        $this->assertDatabaseHas('kpi_special_scores', ['kpi_period_id' => $this->december()->id, 'user_id' => $this->researcher()->id, 'points' => 35, 'note' => 'Подготовил доклад для Сената', 'given_by' => $this->deputy()->id]);
 
         $page->call('giveSpecialScore', '')->assertReturned(true);
 
@@ -318,6 +361,33 @@ class KpiReviewEmployeeTest extends TestCase
             ->assertSee(__('kpi.score_out_of_range', ['max' => 50]));
 
         $this->assertDatabaseCount('kpi_special_scores', 0);
+    }
+
+    public function test_a_note_needs_a_score_and_a_limited_length(): void
+    {
+        $this->seed();
+        $this->actingAs($this->deputy());
+
+        $this->page($this->researcher())
+            ->call('giveSpecialScore', '', 'Подготовил доклад')
+            ->assertReturned(false)
+            ->assertSee(__('kpi.note_without_score'))
+            ->call('giveSpecialScore', '35', str_repeat('я', 501))
+            ->assertReturned(false)
+            ->assertSee(__('kpi.note_too_long', ['max' => 500]));
+
+        $this->assertDatabaseCount('kpi_special_scores', 0);
+    }
+
+    public function test_others_read_the_note_without_a_field(): void
+    {
+        $this->seed();
+        (new KpiCalculator())->giveSpecialScore($this->december(), $this->researcher(), 35, $this->deputy(), 'Подготовил доклад для Сената');
+        $this->actingAs(User::factory()->create());
+
+        $this->page($this->researcher())
+            ->assertSee('Подготовил доклад для Сената')
+            ->assertDontSeeHtml('kp-special-note');
     }
 
     public function test_giving_the_category_12_score_checks_the_role_again(): void

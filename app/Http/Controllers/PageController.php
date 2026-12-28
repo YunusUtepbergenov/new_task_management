@@ -168,7 +168,7 @@ class PageController extends Controller
 
     public function kpiReviewEmployee(User $user): View
     {
-        Gate::authorize('review', KpiPeriod::class);
+        Gate::authorize('view', KpiPeriod::class);
 
         return view('page.reports.kpi-review-employee', ['user' => $user]);
     }

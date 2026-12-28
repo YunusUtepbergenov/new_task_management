@@ -15,6 +15,8 @@ class User extends Component
 
     public function saveScore($taskId)
     {
+        abort_unless(auth()->user()->isDeputy(), 403);
+
         $task = Task::with('score')->find($taskId);
         $max = $task?->maxScore();
 

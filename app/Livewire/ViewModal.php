@@ -147,12 +147,14 @@ class ViewModal extends Component
             $responseData['filename'] = $filename;
         }
 
+        $alreadyScored = $this->isAlreadyScored($this->task);
+
         $response = Response::create($responseData);
-        $this->dispatch('success', msg: __('notifications.task_submitted_wait'));
+        $this->dispatch('success', msg: __($alreadyScored ? 'notifications.response_added_to_scored' : 'notifications.task_submitted_wait'));
 
         event(new TaskSubmittedEvent($response->task));
 
-        $this->task->update(['status' => 'Ждет подтверждения']);
+        $this->task->update(['status' => $alreadyScored ? 'Выполнено' : 'Ждет подтверждения']);
         TaskLog::create([
             'task_id' => $this->taskId,
             'user_id' => Auth::id(),
@@ -161,6 +163,17 @@ class ViewModal extends Component
         ]);
         $this->refreshTask();
         $this->description = '';
+    }
+
+    /**
+     * A group is scored all at once, members who have not submitted yet included. Work submitted
+     * after that keeps the task confirmed, or its score would drop out of the KPI. Work sent back
+     * for revision is still evaluated again.
+     */
+    private function isAlreadyScored(Task $task): bool
+    {
+        return $task->status === 'Выполнено'
+            || ($task->total !== null && $task->status !== 'Дорабатывается');
     }
 
     public function storeComment($id): void

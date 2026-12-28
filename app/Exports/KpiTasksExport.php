@@ -5,6 +5,7 @@ namespace App\Exports;
 use App\Models\KpiPenalty;
 use App\Models\KpiPeriodResult;
 use App\Models\KpiSpecialScore;
+use App\Models\Sector;
 use App\Models\Task;
 use App\Services\KpiCalculator;
 use DateTimeInterface;
@@ -18,7 +19,7 @@ use PhpOffice\PhpSpreadsheet\Worksheet\Worksheet;
 
 /**
  * The month's KPI by sector and employee, laid out like the employees' tasks export
- * (users/export): each employee's result on a row of its own, then the tasks the month counts,
+ * (users/export): each employee's score on a row of its own, then the tasks the month counts,
  * the late tasks, the deputies' penalties on other tasks and the special assignments score, each
  * task's status coloured as there.
  */
@@ -43,20 +44,33 @@ class KpiTasksExport extends KpiMonthExport
 
     protected function heading(): string
     {
-        return __('kpi.export.tasks_title', ['month' => $this->period->label()]);
+        $month = [
+            'year' => $this->period->month->year,
+            'month' => $this->period->month->copy()->locale(app()->getLocale())->translatedFormat('F'),
+        ];
+        $sector = $this->sectorId === null ? null : Sector::find($this->sectorId)?->name;
+
+        return $sector === null
+            ? __('kpi.export.tasks_title', $month)
+            : __('kpi.export.sector_tasks_title', $month + ['sector' => $sector]);
+    }
+
+    protected function subheading(): string
+    {
+        return __('kpi.export.source');
     }
 
     protected function columns(): array
     {
         return [
             __('kpi.export.number') => 5,
-            __('kpi.review.task') => 70,
-            __('kpi.review.status') => 22,
+            __('kpi.review.task') => 48,
+            __('kpi.review.status') => 18,
             __('kpi.review.deadline') => 13,
-            __('kpi.export.category') => 50,
+            __('kpi.export.category') => 35,
             __('kpi.review.task_score') => 10,
             __('kpi.review.penalty') => 9,
-            __('kpi.export.note') => 28,
+            __('kpi.review.special_note') => 34,
         ];
     }
 
@@ -100,7 +114,7 @@ class KpiTasksExport extends KpiMonthExport
 
     /**
      * The row that heads an employee's tasks, as in the employees' tasks export: the number and
-     * name, then how the month's score adds up.
+     * name, then the month's overall score.
      *
      * @return array<int|string, mixed>
      */
@@ -108,13 +122,7 @@ class KpiTasksExport extends KpiMonthExport
     {
         return [
             self::MARKS => ['type' => 'employee'],
-            $number.'. '.$result->user->name.' ('.__('kpi.export.employee_total', [
-                'points' => $this->number($result->points),
-                'special' => $this->number($result->special_points),
-                'penalty' => $this->number($result->penalty),
-                'score' => $this->number($result->score),
-                'bonus' => $this->number($result->bonus_percent),
-            ]).')',
+            $number.'. '.$result->user->name.' ('.__('kpi.export.employee_score', ['score' => $this->number($result->score)]).')',
         ];
     }
 
@@ -125,7 +133,6 @@ class KpiTasksExport extends KpiMonthExport
     private function taskRows(array $breakdown): array
     {
         $penaltiesByTask = $breakdown['penalties']->keyBy('task_id');
-        $deputyPenalty = __('kpi.export.deputy_penalty');
         $rows = [];
 
         foreach ($breakdown['counted'] as $task) {
@@ -139,10 +146,7 @@ class KpiTasksExport extends KpiMonthExport
                 $task->categoryName(),
                 $this->score($task->total, $task->maxScore()),
                 $penalty ? -$penalty->points : null,
-                implode(' · ', array_filter([
-                    $task->creator_id == $task->user_id ? __('kpi.review.own_task') : null,
-                    $penalty ? $deputyPenalty : null,
-                ])),
+                null,
             ];
         }
 
@@ -155,7 +159,7 @@ class KpiTasksExport extends KpiMonthExport
                 $task->categoryName(),
                 $this->score($task->total, $task->maxScore()),
                 -config('kpi.late_penalty'),
-                $this->status($task->status),
+                null,
             ];
         }
 
@@ -167,7 +171,7 @@ class KpiTasksExport extends KpiMonthExport
                 $penalty->task?->categoryName(),
                 null,
                 -$penalty->points,
-                $deputyPenalty,
+                null,
             ];
         }
 
@@ -179,7 +183,7 @@ class KpiTasksExport extends KpiMonthExport
                 null,
                 $this->score($breakdown['special']->points, config('kpi.special_score_max')),
                 null,
-                $breakdown['special']->givenBy?->short_name,
+                $breakdown['special']->note,
             ];
         }
 

@@ -9,6 +9,8 @@ return [
     'task_without_max_score' => 'У задачи нет категории, поэтому её оценку здесь изменить нельзя.',
     'score_out_of_range' => 'Оценка должна быть от 0 до :max.',
     'not_research_staff' => 'KPI этого сотрудника не рассчитывается.',
+    'note_too_long' => 'Комментарий не должен быть длиннее :max символов.',
+    'note_without_score' => 'Сначала поставьте оценку: комментарий сохраняется вместе с ней.',
 
     'review' => [
         'title' => 'Итоги месяца KPI',
@@ -30,12 +32,13 @@ return [
         'export_sector_tasks' => 'Задачи сектора',
 
         'employee' => 'Сотрудник',
-        'sector' => 'Сектор',
         'tasks_done' => 'Выполнено',
         'points' => 'Баллы',
         'special' => 'Особые поручения',
         'special_title' => 'Выполнение особо важных поручений и сложных задач',
         'special_hint' => 'Одна оценка за все особо важные поручения и сложные задачи месяца, от 0 до :max баллов. Ставится до закрытия месяца; пустое поле снимает оценку.',
+        'special_note' => 'Комментарий',
+        'special_note_placeholder' => 'За что выставлена оценка',
         'late_tasks' => 'Просрочки',
         'penalty' => 'Штраф',
         'score' => 'Итог',
@@ -47,7 +50,6 @@ return [
         'previous_employee' => 'Предыдущий сотрудник',
         'next_employee' => 'Следующий сотрудник',
         'position' => ':position из :total',
-        'summary' => 'Итог месяца',
 
         'counted' => 'Засчитанные задачи',
         'late' => 'Просроченные задачи',
@@ -56,11 +58,9 @@ return [
         'no_tasks' => 'В этом месяце нет засчитанных и просроченных задач.',
         'task' => 'Задача',
         'deadline' => 'Срок',
-        'created' => 'Создана',
         'task_score' => 'Оценка',
         'status' => 'Статус',
         'done_late' => 'Выполнена с опозданием',
-        'own_task' => 'Создана сотрудником',
         'penalize' => '−:points',
         'penalize_title' => 'Снять :points баллов',
         'actions' => 'Действия',
@@ -78,7 +78,8 @@ return [
 
     'export' => [
         'results_title' => 'KPI за :month',
-        'tasks_title' => 'KPI за :month: задачи сотрудников',
+        'tasks_title' => 'Задачи сотрудников за :month :year года',
+        'sector_tasks_title' => 'Задачи сотрудников за :month :year года: :sector',
         'open' => 'Месяц открыт: итоги на :date',
         'closed' => 'Месяц закрыт :date',
         'source' => 'по данным портала ijro.cerr.uz',
@@ -87,10 +88,8 @@ return [
         'bonus' => 'ФМС, %',
         'category' => 'Категория',
         'max' => 'Макс.',
-        'note' => 'Примечание',
         'late' => 'Не выполнена в срок',
-        'deputy_penalty' => 'Штраф заместителя директора',
-        'employee_total' => 'Баллы :points + особые поручения :special − штраф :penalty = :score · ФМС :bonus%',
+        'employee_score' => 'Общий балл: :score',
         'no_sector' => 'Без сектора',
     ],
 ];

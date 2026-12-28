@@ -4,6 +4,7 @@ return [
     // Flash messages
     'task_submitted_wait' => 'Вазифа бажарилди. Илтимос, тасдиқлашни кутинг.',
     'status_changed' => 'Ҳолат ўзгарди: Ўқилмаган → Бажарилмоқда',
+    'response_added_to_scored' => 'Ҳисобот сақланди. Вазифа аллақачон баҳоланган, баҳо ўзгармади.',
     'task_submitted_for_confirmation' => 'Вазифа тасдиқлашга юборилди',
     'task_confirmed_score' => 'Вазифа тасдиқланди. Баҳо:',
     'task_confirmed' => 'Вазифа тасдиқланди',

@@ -94,6 +94,20 @@ class KpiScoreWithoutSubcategoryTest extends TestCase
         $this->assertSame(25.0, (float) $task->refresh()->total);
     }
 
+    public function test_only_a_deputy_changes_the_score(): void
+    {
+        $this->seed();
+        $task = $this->scoredTask(['total' => 10]);
+        $this->actingAs($task->user);
+
+        Livewire::test(UserReport::class, ['userId' => $task->user_id, 'start' => '2026-12-01', 'end' => '2026-12-31'])
+            ->set("editedScores.{$task->id}", 25)
+            ->call('saveScore', $task->id)
+            ->assertForbidden();
+
+        $this->assertSame(10.0, (float) $task->refresh()->total);
+    }
+
     public function test_a_deputy_cannot_raise_the_score_above_the_category_maximum(): void
     {
         $this->seed();

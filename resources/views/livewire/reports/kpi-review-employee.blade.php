@@ -15,7 +15,7 @@
      }"
      x-on:keydown.window="step($event)">
     @php
-        $isOpen = ! $period->isClosed();
+        $canEdit = $canReview && ! $period->isClosed();
         $number = fn ($value): string => str_replace('-', '−', rtrim(rtrim(number_format((float) $value, 2, '.', ' '), '0'), '.'));
         $plain = fn ($value): string => rtrim(rtrim(number_format((float) $value, 2, '.', ''), '0'), '.');
         $day = fn ($value): string => $value ? \Illuminate\Support\Carbon::parse($value)->locale(app()->getLocale())->isoFormat('D MMM') : '—';
@@ -32,7 +32,7 @@
         $penaltiesByTask = $breakdown['penalties']->keyBy('task_id');
         $otherPenalties = $breakdown['penalties']->whereNotIn('task_id', $breakdown['counted']->modelKeys());
         $pageOf = fn ($neighbour): string => route('kpi.review.employee', ['user' => $neighbour->user_id] + $listQuery);
-        $deletable = $isOpen && $canDelete;
+        $deletable = $canEdit && $canDelete;
         $special = $breakdown['special'];
         $specialMax = config('kpi.special_score_max');
     @endphp
@@ -72,31 +72,6 @@
             <h3 class="kp-person-name">{{ $user->name }}</h3>
             <p class="kp-person-sector">{{ $user->sector?->name }}</p>
         </div>
-        <div class="kp-sum" role="group" aria-label="{{ __('kpi.review.summary') }}">
-            <div class="kp-sum-item">
-                <span class="kp-sum-label">{{ __('kpi.review.points') }}</span>
-                <span class="kp-sum-value">{{ $number($result->points) }}</span>
-            </div>
-            <span class="kp-sum-op" aria-hidden="true">+</span>
-            <div class="kp-sum-item">
-                <span class="kp-sum-label" title="{{ __('kpi.review.special_title') }}">{{ __('kpi.review.special') }}</span>
-                <span class="kp-sum-value">{{ $number($result->special_points) }}</span>
-            </div>
-            <span class="kp-sum-op" aria-hidden="true">−</span>
-            <div class="kp-sum-item">
-                <span class="kp-sum-label">{{ __('kpi.review.penalty') }}</span>
-                <span class="kp-sum-value {{ $result->penalty ? 'is-minus' : '' }}">{{ $number($result->penalty) }}</span>
-            </div>
-            <span class="kp-sum-op" aria-hidden="true">=</span>
-            <div class="kp-sum-item">
-                <span class="kp-sum-label">{{ __('kpi.review.score') }}</span>
-                <span class="kp-sum-value {{ $result->score < 0 ? 'is-minus' : '' }}">{{ $number($result->score) }}</span>
-            </div>
-            <div class="kp-sum-item kp-sum-item--bonus">
-                <span class="kp-sum-label">{{ __('kpi.review.bonus') }}</span>
-                <span class="kp-sum-value {{ $result->bonus_percent >= config('kpi.max_bonus_percent') ? 'is-full' : '' }}">{{ $number($result->bonus_percent) }}&nbsp;%</span>
-            </div>
-        </div>
     </header>
 
     @error('review')
@@ -104,27 +79,42 @@
     @enderror
 
     {{-- Category 12: one score for all the month's especially important work, given by a deputy before the month closes. --}}
-    <section class="kp-card" aria-labelledby="kp-special-title">
+    <section class="kp-card" aria-labelledby="kp-special-title" wire:key="kp-special-{{ $period->id }}-{{ $user->id }}"
+             @if ($canEdit) x-data="{ value: '{{ $special ? $plain($special->points) : '' }}', note: @js($special?->note ?? '') }" @endif>
         <div class="kp-special">
             <div class="kp-special-text">
                 <h4 class="kp-card-title" id="kp-special-title">{{ __('kpi.review.special_title') }}</h4>
-                <p class="kp-special-hint">{{ __('kpi.review.special_hint', ['max' => $specialMax]) }}</p>
+                @if ($canReview)
+                    <p class="kp-special-hint">{{ __('kpi.review.special_hint', ['max' => $specialMax]) }}</p>
+                @endif
             </div>
-            @if ($isOpen)
-                <form class="kp-special-form" wire:key="kp-special-{{ $period->id }}-{{ $user->id }}"
-                      x-data="{ value: '{{ $special ? $plain($special->points) : '' }}' }"
-                      x-on:submit.prevent="$wire.giveSpecialScore(value)">
+            @if ($canEdit)
+                <form class="kp-special-form" id="kp-special-form"
+                      x-on:submit.prevent="$wire.giveSpecialScore(value, note).then((saved) => { if (saved && String(value).trim() === '') note = '' })">
                     <label class="sr-only" for="kp-special-input">{{ __('kpi.review.special_title') }}</label>
                     <span class="kp-input kp-input--special">
                         <input type="number" id="kp-special-input" x-model="value" min="0" max="{{ $specialMax }}" step="any" inputmode="decimal" placeholder="0">
                         <span class="kp-input-suffix">/&nbsp;{{ $specialMax }}</span>
                     </span>
-                    <button type="submit" class="kp-btn kp-btn--sm kp-btn--primary">{{ __('kpi.review.save') }}</button>
                 </form>
             @else
                 <span class="kp-special-value"><b>{{ $number($special?->points ?? 0) }}</b><span class="kp-of">/&nbsp;{{ $specialMax }}</span></span>
             @endif
         </div>
+        @if ($canEdit)
+            <div class="kp-note">
+                <label class="kp-note-label" for="kp-special-note">{{ __('kpi.review.special_note') }}</label>
+                <div class="kp-note-row">
+                    <textarea class="kp-note-input" id="kp-special-note" form="kp-special-form" x-model="note" rows="2" maxlength="{{ \App\Models\KpiSpecialScore::NOTE_MAX_LENGTH }}" placeholder="{{ __('kpi.review.special_note_placeholder') }}"></textarea>
+                    <button type="submit" form="kp-special-form" class="kp-btn kp-btn--sm kp-btn--primary">{{ __('kpi.review.save') }}</button>
+                </div>
+            </div>
+        @elseif ($special?->note)
+            <div class="kp-note">
+                <span class="kp-note-label">{{ __('kpi.review.special_note') }}</span>
+                <p class="kp-note-text">{{ $special->note }}</p>
+            </div>
+        @endif
         @if ($special || $errors->has('special'))
             <div class="kp-special-foot">
                 @error('special')
@@ -153,12 +143,12 @@
             <table class="kp-table kp-table--tasks">
                 <thead>
                     <tr>
+                        <th scope="col" class="kp-col-rank">#</th>
                         <th scope="col">{{ __('kpi.review.task') }}</th>
                         <th scope="col" class="kp-col-date">{{ __('kpi.review.deadline') }}</th>
-                        <th scope="col" class="kp-col-date kp-col-created">{{ __('kpi.review.created') }}</th>
                         <th scope="col" class="kp-num kp-col-mark">{{ __('kpi.review.task_score') }}</th>
                         <th scope="col" class="kp-col-fine">{{ __('kpi.review.penalty') }}</th>
-                        @if ($isOpen)
+                        @if ($canEdit)
                             <th scope="col" class="kp-col-more"><span class="sr-only">{{ __('kpi.review.actions') }}</span></th>
                         @endif
                     </tr>
@@ -168,14 +158,14 @@
                         @php
                             $penalty = $penaltiesByTask->get($task->id);
                             $maxScore = $task->maxScore();
-                            $ownTask = $task->creator_id == $task->user_id;
-                            $editable = $isOpen && $maxScore;
+                            $editable = $canEdit && $maxScore;
                         @endphp
                         <tr class="{{ $penalty ? 'is-penalized' : '' }}" wire:key="kp-task-{{ $task->id }}"
-                            @if ($isOpen) x-data="{ menu: false, confirming: false, editing: false, value: '' }" @endif>
+                            @if ($canEdit) x-data="{ menu: false, confirming: false, editing: false, value: '' }" @endif>
+                            <td class="kp-col-rank">{{ $loop->iteration }}</td>
                             <td class="kp-col-task">
                                 <button type="button" class="kp-task-name" onclick="openModal({{ $task->id }})">{{ $task->name }}</button>
-                                @if ($task->categoryName() || $task->overdue || $ownTask)
+                                @if ($task->categoryName() || $task->overdue)
                                     <div class="kp-task-meta">
                                         @if ($task->categoryName())
                                             <span class="kp-task-category" title="{{ $task->categoryName() }}">{{ $task->categoryName() }}</span>
@@ -183,14 +173,10 @@
                                         @if ($task->overdue)
                                             <span class="kp-flag kp-flag--warn"><i class="fa fa-clock-o"></i> {{ __('kpi.review.done_late') }}</span>
                                         @endif
-                                        @if ($ownTask)
-                                            <span class="kp-flag"><i class="fa fa-user-o"></i> {{ __('kpi.review.own_task') }}</span>
-                                        @endif
                                     </div>
                                 @endif
                             </td>
                             <td class="kp-col-date">{{ $day($task->extended_deadline ?? $task->deadline) }}</td>
-                            <td class="kp-col-date kp-col-created">{{ $day($task->created_at) }}</td>
                             <td class="kp-num kp-col-mark">
                                 @if ($editable)
                                     <button type="button" class="kp-mark-show" x-ref="score" data-score="{{ $plain($task->total) }}"
@@ -221,14 +207,14 @@
                             </td>
                             <td class="kp-col-fine">
                                 @if ($penalty)
-                                    <x-kpi.penalty :penalty="$penalty" :open="$isOpen" />
-                                @elseif ($isOpen)
+                                    <x-kpi.penalty :penalty="$penalty" :open="$canEdit" />
+                                @elseif ($canEdit)
                                     <button type="button" class="kp-fine-add" wire:click="penalize({{ $task->id }})" title="{{ __('kpi.review.penalize_title', ['points' => $deputyPenalty]) }}">
                                         {{ __('kpi.review.penalize', ['points' => $deputyPenalty]) }}
                                     </button>
                                 @endif
                             </td>
-                            @if ($isOpen)
+                            @if ($canEdit)
                                 <td class="kp-col-more"><x-kpi.task-menu :task="$task" :editable="$editable" :deletable="$canDelete" /></td>
                             @endif
                         </tr>
@@ -248,6 +234,7 @@
             <table class="kp-table kp-table--tasks">
                 <thead>
                     <tr>
+                        <th scope="col" class="kp-col-rank">#</th>
                         <th scope="col">{{ __('kpi.review.task') }}</th>
                         <th scope="col" class="kp-col-date">{{ __('kpi.review.deadline') }}</th>
                         <th scope="col" class="kp-col-state">{{ __('kpi.review.status') }}</th>
@@ -260,6 +247,7 @@
                 <tbody>
                     @foreach ($breakdown['late'] as $task)
                         <tr wire:key="kp-late-{{ $task->id }}" @if ($deletable) x-data="{ menu: false, confirming: false }" @endif>
+                            <td class="kp-col-rank">{{ $loop->iteration }}</td>
                             <td class="kp-col-task">
                                 <button type="button" class="kp-task-name" onclick="openModal({{ $task->id }})">{{ $task->name }}</button>
                             </td>
@@ -285,6 +273,7 @@
             <table class="kp-table kp-table--tasks">
                 <thead>
                     <tr>
+                        <th scope="col" class="kp-col-rank">#</th>
                         <th scope="col">{{ __('kpi.review.task') }}</th>
                         <th scope="col" class="kp-col-fine">{{ __('kpi.review.penalty') }}</th>
                     </tr>
@@ -292,6 +281,7 @@
                 <tbody>
                     @foreach ($otherPenalties as $penalty)
                         <tr class="is-penalized" wire:key="kp-penalty-{{ $penalty->id }}">
+                            <td class="kp-col-rank">{{ $loop->iteration }}</td>
                             <td class="kp-col-task">
                                 @if ($penalty->task)
                                     <button type="button" class="kp-task-name" onclick="openModal({{ $penalty->task_id }})">{{ $penalty->task->name }}</button>
@@ -299,7 +289,7 @@
                                     <span class="kp-muted">{{ __('kpi.review.deleted_task') }}</span>
                                 @endif
                             </td>
-                            <td class="kp-col-fine"><x-kpi.penalty :penalty="$penalty" :open="$isOpen" /></td>
+                            <td class="kp-col-fine"><x-kpi.penalty :penalty="$penalty" :open="$canEdit" /></td>
                         </tr>
                     @endforeach
                 </tbody>

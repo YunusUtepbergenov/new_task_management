@@ -51,6 +51,23 @@ class KpiCalculator
     }
 
     /**
+     * The month's results in the order of the sectors, each sector's employees by role, the head
+     * first, then by name.
+     *
+     * @return Collection<int, KpiPeriodResult>
+     */
+    public function resultsBySector(KpiPeriod $period): Collection
+    {
+        return $this->results($period)
+            ->sortBy([
+                fn (KpiPeriodResult $a, KpiPeriodResult $b): int => ($a->user->sector_id ?? PHP_INT_MAX) <=> ($b->user->sector_id ?? PHP_INT_MAX),
+                fn (KpiPeriodResult $a, KpiPeriodResult $b): int => $a->user->role_id <=> $b->user->role_id,
+                fn (KpiPeriodResult $a, KpiPeriodResult $b): int => strcmp($a->user->name, $b->user->name),
+            ])
+            ->values();
+    }
+
+    /**
      * What the month takes from one employee: the tasks whose scores it counts, the late tasks
      * it takes points for, the penalties deputies gave in it and the category-12 score.
      *
@@ -87,14 +104,16 @@ class KpiCalculator
 
     /**
      * A deputy scores the especially important assignments and complex tasks an employee did in
-     * the open month, category 12, all of them together. No score takes back the one given.
+     * the open month, category 12, all of them together, and notes what the score is for. No
+     * score takes back the one given, with its note.
      *
-     * @throws DomainException when the month is closed, the employee is not research staff, or
-     *                         the score is not between 0 and the category's maximum
+     * @throws DomainException when the month is closed, the employee is not research staff, the
+     *                         score is not between 0 and the category's maximum, or the note is
+     *                         too long
      */
-    public function giveSpecialScore(KpiPeriod $period, User $employee, ?float $points, User $givenBy): void
+    public function giveSpecialScore(KpiPeriod $period, User $employee, ?float $points, User $givenBy, ?string $note = null): void
     {
-        DB::transaction(function () use ($period, $employee, $points, $givenBy): void {
+        DB::transaction(function () use ($period, $employee, $points, $givenBy, $note): void {
             $month = KpiPeriod::query()->lockForUpdate()->findOrFail($period->id);
 
             if ($month->isClosed()) {
@@ -117,9 +136,15 @@ class KpiCalculator
                 throw new DomainException(__('kpi.score_out_of_range', ['max' => $maxPoints]));
             }
 
+            $note = trim((string) $note);
+
+            if (mb_strlen($note) > KpiSpecialScore::NOTE_MAX_LENGTH) {
+                throw new DomainException(__('kpi.note_too_long', ['max' => KpiSpecialScore::NOTE_MAX_LENGTH]));
+            }
+
             $month->specialScores()->updateOrCreate(
                 ['user_id' => $employee->id],
-                ['points' => round($points, 2), 'given_by' => $givenBy->id],
+                ['points' => round($points, 2), 'note' => $note === '' ? null : $note, 'given_by' => $givenBy->id],
             );
         });
     }

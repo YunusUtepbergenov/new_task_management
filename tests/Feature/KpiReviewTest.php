@@ -77,7 +77,7 @@ class KpiReviewTest extends TestCase
         $this->actingAs(User::factory()->create(['role_id' => 8]))->get(route('kpi.review'))->assertForbidden();
     }
 
-    public function test_others_see_the_list_without_changes_or_employee_pages(): void
+    public function test_others_see_the_list_and_employee_pages_without_changes(): void
     {
         $this->seed();
         $this->travelTo('2026-12-25 10:00');
@@ -85,7 +85,7 @@ class KpiReviewTest extends TestCase
 
         Livewire::test(KpiReview::class)
             ->assertSee($this->researcher()->name)
-            ->assertDontSeeHtml('href="'.route('kpi.review.employee', ['user' => $this->researcher()->id, 'month' => '2026-12']).'"')
+            ->assertSeeHtml('href="'.route('kpi.review.employee', ['user' => $this->researcher()->id, 'month' => '2026-12']).'"')
             ->assertDontSee(__('kpi.review.close'))
             ->assertSeeHtml('href="'.route('kpi.export.results', '2026-12').'"')
             ->assertSeeHtml('href="'.route('kpi.export.tasks', '2026-12').'"')
@@ -115,6 +115,20 @@ class KpiReviewTest extends TestCase
             ->assertSet('month', '2026-12')
             ->assertSee($this->researcher()->name)
             ->assertSeeHtml('href="'.route('kpi.review.employee', ['user' => $this->researcher()->id, 'month' => '2026-12']).'"');
+    }
+
+    public function test_the_list_goes_sector_by_sector_under_its_name_with_the_head_first(): void
+    {
+        $this->seed();
+        $employee = User::factory()->create(['sector_id' => 16, 'role_id' => 4, 'name' => 'Ааа']);
+        $head = User::factory()->head()->create(['sector_id' => 16, 'name' => 'Яяя']);
+        $earlierSector = User::factory()->create(['sector_id' => 15, 'role_id' => 4, 'name' => 'Яяя']);
+        $this->taskFor($employee);
+        $this->actingAs($this->deputy());
+
+        Livewire::test(KpiReview::class)->assertViewHas('sectors', fn ($sectors): bool => $sectors->collapse()->pluck('user_id')
+            ->intersect([$employee->id, $head->id, $earlierSector->id])->values()->all() === [$earlierSector->id, $head->id, $employee->id])
+            ->assertSeeInOrder([$earlierSector->sector->name, $head->sector->name]);
     }
 
     public function test_an_unknown_month_shows_the_month_being_scored(): void

@@ -16,21 +16,22 @@ use Livewire\Attributes\Locked;
 use Livewire\Component;
 
 /**
- * One research employee's KPI month: the director and deputies go through the tasks it counts
- * and the late ones, take points for a task, change its score or delete it, score the month's
- * especially important work (category 12), and step to the previous or next employee of the
- * month's list.
+ * One research employee's KPI month: the tasks it counts and the late ones, for everyone who
+ * opens the month's list, with steps to the previous or next employee of that list. Only the
+ * director and deputies change anything: they take points for a task, change its score, and
+ * score the month's especially important work (category 12). Deputies also delete tasks.
  */
 class KpiReviewEmployee extends Component
 {
-    use HasTaskDeletion;
+    use HasTaskDeletion {
+        deleteTask as private deleteTaskWithFiles;
+    }
     use ReviewsKpiMonth;
 
     public User $employee;
 
     /**
-     * The employees of the list, in its order when the page opened: the pager keeps its place
-     * while a penalty moves the employee down the list.
+     * The employees of the list, in its order when the page opened.
      *
      * @var list<int>
      */
@@ -39,7 +40,7 @@ class KpiReviewEmployee extends Component
 
     public function mount(User $user): void
     {
-        Gate::authorize('review', KpiPeriod::class);
+        Gate::authorize('view', KpiPeriod::class);
 
         $this->employee = $user;
         $this->settleMonth();
@@ -107,9 +108,10 @@ class KpiReviewEmployee extends Component
 
     /**
      * Score the employee's especially important assignments and complex tasks of the month,
-     * category 12, and tell the page whether it took. An empty score takes back the one given.
+     * category 12, with a note of what the score is for, and tell the page whether it took. An
+     * empty score takes back the one given, with its note; a note needs a score.
      */
-    public function giveSpecialScore(KpiCalculator $calculator, mixed $points): bool
+    public function giveSpecialScore(KpiCalculator $calculator, mixed $points, ?string $note = null): bool
     {
         Gate::authorize('review', KpiPeriod::class);
         $this->resetErrorBag();
@@ -122,8 +124,14 @@ class KpiReviewEmployee extends Component
             return false;
         }
 
+        if ($isEmpty && trim((string) $note) !== '' && ! $this->period->specialScores()->where('user_id', $this->employee->id)->exists()) {
+            $this->addError('special', __('kpi.note_without_score'));
+
+            return false;
+        }
+
         try {
-            $calculator->giveSpecialScore($this->period, $this->employee, $isEmpty ? null : (float) $points, Auth::user());
+            $calculator->giveSpecialScore($this->period, $this->employee, $isEmpty ? null : (float) $points, Auth::user(), $note);
         } catch (DomainException $exception) {
             $this->addError('special', $exception->getMessage());
 
@@ -131,6 +139,17 @@ class KpiReviewEmployee extends Component
         }
 
         return true;
+    }
+
+    /**
+     * Only deputies delete tasks here: elsewhere people may delete the tasks they created, but
+     * these have already been scored.
+     */
+    public function deleteTask(int $taskId): void
+    {
+        abort_unless($this->canDelete(), 403);
+
+        $this->deleteTaskWithFiles($taskId);
     }
 
     public function render(): View
@@ -149,7 +168,13 @@ class KpiReviewEmployee extends Component
             'next' => $results->get($this->order[$position + 1] ?? 0),
             'breakdown' => app(KpiCalculator::class)->breakdown($this->period, $this->employee),
             'listQuery' => $this->listQuery(),
-            'canDelete' => Auth::user()->isDeputy(),
+            'canReview' => Gate::allows('review', KpiPeriod::class),
+            'canDelete' => $this->canDelete(),
         ]);
+    }
+
+    private function canDelete(): bool
+    {
+        return Auth::user()->isDeputy();
     }
 }

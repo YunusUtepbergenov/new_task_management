@@ -4,7 +4,6 @@
         $number = fn ($value): string => str_replace('-', '−', rtrim(rtrim(number_format((float) $value, 2, '.', ' '), '0'), '.'));
         $maxBonus = config('kpi.max_bonus_percent');
         $monthParameter = $period->month->format('Y-m');
-        $columns = $canReview ? 10 : 9;
     @endphp
 
     <header class="kp-head">
@@ -76,46 +75,43 @@
                 <tr>
                     <th scope="col" class="kp-col-rank">#</th>
                     <th scope="col">{{ __('kpi.review.employee') }}</th>
-                    <th scope="col" class="kp-col-sector">{{ __('kpi.review.sector') }}</th>
                     <th scope="col" class="kp-num kp-col-done">{{ __('kpi.review.tasks_done') }}</th>
                     <th scope="col" class="kp-num kp-col-points">{{ __('kpi.review.points') }}</th>
                     <th scope="col" class="kp-num kp-col-special" title="{{ __('kpi.review.special_title') }}">{{ __('kpi.review.special') }}</th>
                     <th scope="col" class="kp-num kp-col-penalty">{{ __('kpi.review.penalty') }}</th>
                     <th scope="col" class="kp-num">{{ __('kpi.review.score') }}</th>
                     <th scope="col" class="kp-num">{{ __('kpi.review.bonus') }}</th>
-                    @if ($canReview)
-                        <th scope="col" class="kp-col-go"><span class="sr-only">{{ __('kpi.review.open_employee') }}</span></th>
-                    @endif
+                    <th scope="col" class="kp-col-go"><span class="sr-only">{{ __('kpi.review.open_employee') }}</span></th>
                 </tr>
             </thead>
-            <tbody>
-                @forelse ($results as $rank => $result)
-                    <tr wire:key="kp-row-{{ $result->user_id }}">
-                        <td class="kp-col-rank">{{ $rank + 1 }}</td>
-                        <td class="kp-col-name">
-                            @if ($canReview)
+            @forelse ($sectors as $sector => $results)
+                <tbody wire:key="kp-sector-{{ $results->first()->user->sector_id }}">
+                    <tr class="kp-sector-row">
+                        <th scope="rowgroup" colspan="9">{{ $sector }}</th>
+                    </tr>
+                    @foreach ($results as $result)
+                        <tr wire:key="kp-row-{{ $result->user_id }}">
+                            <td class="kp-col-rank">{{ $loop->iteration }}</td>
+                            <td class="kp-col-name">
                                 <a class="kp-row-link" href="{{ route('kpi.review.employee', ['user' => $result->user_id] + $listQuery) }}" wire:navigate>{{ $result->user->name }}</a>
-                            @else
-                                <span class="kp-row-name">{{ $result->user->name }}</span>
-                            @endif
-                        </td>
-                        <td class="kp-col-sector"><span class="kp-clamp">{{ $result->user->sector?->name }}</span></td>
-                        <td class="kp-num kp-col-done {{ $result->done_tasks ? '' : 'is-zero' }}">{{ $result->done_tasks }}</td>
-                        <td class="kp-num kp-col-points {{ $result->points ? '' : 'is-zero' }}">{{ $number($result->points) }}</td>
-                        <td class="kp-num kp-col-special {{ $result->special_points ? '' : 'is-zero' }}">{{ $result->special_points ? $number($result->special_points) : '—' }}</td>
-                        <td class="kp-num kp-col-penalty {{ $result->penalty ? 'is-minus' : 'is-zero' }}">{{ $result->penalty ? '−'.$number($result->penalty) : '—' }}</td>
-                        <td class="kp-num kp-col-score {{ $result->score < 0 ? 'is-minus' : '' }} {{ $result->score == 0 ? 'is-zero' : '' }}">{{ $number($result->score) }}</td>
-                        <td class="kp-num kp-col-bonus {{ $result->bonus_percent >= $maxBonus ? 'is-full' : '' }} {{ $result->bonus_percent ? '' : 'is-zero' }}">{{ $number($result->bonus_percent) }}&nbsp;%</td>
-                        @if ($canReview)
+                            </td>
+                            <td class="kp-num kp-col-done {{ $result->done_tasks ? '' : 'is-zero' }}">{{ $result->done_tasks }}</td>
+                            <td class="kp-num kp-col-points {{ $result->points ? '' : 'is-zero' }}">{{ $number($result->points) }}</td>
+                            <td class="kp-num kp-col-special {{ $result->special_points ? '' : 'is-zero' }}">{{ $result->special_points ? $number($result->special_points) : '—' }}</td>
+                            <td class="kp-num kp-col-penalty {{ $result->penalty ? 'is-minus' : 'is-zero' }}">{{ $result->penalty ? '−'.$number($result->penalty) : '—' }}</td>
+                            <td class="kp-num kp-col-score {{ $result->score < 0 ? 'is-minus' : '' }} {{ $result->score == 0 ? 'is-zero' : '' }}">{{ $number($result->score) }}</td>
+                            <td class="kp-num kp-col-bonus {{ $result->bonus_percent >= $maxBonus ? 'is-full' : '' }} {{ $result->bonus_percent ? '' : 'is-zero' }}">{{ $number($result->bonus_percent) }}&nbsp;%</td>
                             <td class="kp-col-go" aria-hidden="true"><i class="fa fa-angle-right"></i></td>
-                        @endif
-                    </tr>
-                @empty
+                        </tr>
+                    @endforeach
+                </tbody>
+            @empty
+                <tbody>
                     <tr class="kp-empty-row">
-                        <td colspan="{{ $columns }}">{{ __('kpi.review.empty') }}</td>
+                        <td colspan="9">{{ __('kpi.review.empty') }}</td>
                     </tr>
-                @endforelse
-            </tbody>
+                </tbody>
+            @endforelse
         </table>
     </section>
 </div>

@@ -4,6 +4,7 @@ return [
     // Flash messages
     'task_submitted_wait' => 'Задача выполнена. Пожалуйста, дождитесь подтверждения.',
     'status_changed' => 'Статус изменён: Не прочитано → Выполняется',
+    'response_added_to_scored' => 'Отчёт сохранён. Задача уже оценена, оценка не изменилась.',
     'task_submitted_for_confirmation' => 'Задача отправлена на подтверждение',
     'task_confirmed_score' => 'Задача подтверждена. Оценка:',
     'task_confirmed' => 'Задача подтверждена',

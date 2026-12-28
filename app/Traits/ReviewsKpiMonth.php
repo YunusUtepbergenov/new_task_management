@@ -10,7 +10,7 @@ use Livewire\Attributes\Computed;
 use Livewire\Attributes\Url;
 
 /**
- * The month a KPI review page shows and the employees it lists, best score first, so an
+ * The month a KPI review page shows and the employees it lists, sector by sector, so an
  * employee's page steps through the same employees as the list.
  */
 trait ReviewsKpiMonth
@@ -32,14 +32,14 @@ trait ReviewsKpiMonth
     }
 
     /**
-     * Every employee's result for the month, best score first.
+     * Every employee's result for the month, sector by sector.
      *
      * @return Collection<int, KpiPeriodResult>
      */
     #[Computed]
     public function ranking(): Collection
     {
-        return app(KpiCalculator::class)->results($this->period)->sortByDesc('score')->values();
+        return app(KpiCalculator::class)->resultsBySector($this->period);
     }
 
     /**

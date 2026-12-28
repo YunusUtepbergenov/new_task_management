@@ -81,7 +81,7 @@ class KpiExportTest extends TestCase
         $karimov = User::factory()->create(['name' => 'Каримов Азиз', 'sector_id' => 2]);
         $yusupova = User::factory()->create(['name' => 'Юсупова Нигора', 'sector_id' => 3]);
         $this->taskFor($karimov);
-        (new KpiCalculator())->giveSpecialScore($this->december(), $karimov, 30, $this->deputy());
+        (new KpiCalculator())->giveSpecialScore($this->december(), $karimov, 30, $this->deputy(), '=Доклад для Сената');
         Excel::fake();
 
         foreach ([$this->hr(), $this->accountant()] as $user) {
@@ -93,7 +93,7 @@ class KpiExportTest extends TestCase
             $karimov = collect($rows)->first(fn (array $row): bool => ($row[1] ?? null) === 'Каримов Азиз');
 
             return str_starts_with($export->array()[0][0], __('kpi.export.results_title', ['month' => 'Декабрь 2026'])."\n(")
-                && $karimov === [$karimov[0], 'Каримов Азиз', 1, 20.0, 30.0, 0, 0, 50.0, 25.0]
+                && $karimov === [$karimov[0], 'Каримов Азиз', 1, 20.0, 30.0, 0, 0, 50.0, 25.0, '=Доклад для Сената']
                 && collect($rows)->contains(fn (array $row): bool => ($row[1] ?? null) === $yusupova->name);
         });
     }
@@ -113,7 +113,7 @@ class KpiExportTest extends TestCase
         $this->assertLessThan($rowOf($sectorThree), $headingOf($sectorThree));
     }
 
-    public function test_the_tasks_file_lists_each_employee_result_and_tasks(): void
+    public function test_the_tasks_file_lists_each_employee_score_and_tasks(): void
     {
         $this->seed();
         $employee = User::factory()->create(['name' => 'Каримов Азиз', 'sector_id' => 2]);
@@ -125,17 +125,17 @@ class KpiExportTest extends TestCase
             'created_by' => $this->deputy()->id,
         ]);
         $this->taskFor($employee, ['name' => 'Обзор цен на зерно', 'status' => 'Выполняется', 'overdue' => 1, 'total' => null]);
-        (new KpiCalculator())->giveSpecialScore($this->december(), $employee, 30, $this->deputy());
+        (new KpiCalculator())->giveSpecialScore($this->december(), $employee, 30, $this->deputy(), 'Доклад для Сената');
 
         $category = '1.1. Подготовка докладной записки или информационно-аналитического материала';
         $rows = collect($this->body(new KpiTasksExport($this->december(), 2)));
-        $start = $rows->search(fn (array $row): bool => str_ends_with((string) $row[0], 'Каримов Азиз ('.__('kpi.export.employee_total', ['points' => '20', 'special' => '30', 'penalty' => '20', 'score' => '30', 'bonus' => '15']).')'));
+        $start = $rows->search(fn (array $row): bool => str_ends_with((string) $row[0], 'Каримов Азиз ('.__('kpi.export.employee_score', ['score' => '30']).')'));
         $employeeRows = $rows->slice($start + 1, 3)->values()->all();
 
         $this->assertNotFalse($start);
-        $this->assertSame([1, 'Доклад о внешней торговле', __('tasks.status_completed'), '15.12.2026', $category, '20/25', -10, __('kpi.export.deputy_penalty')], $employeeRows[0]);
-        $this->assertSame([2, 'Обзор цен на зерно', __('kpi.export.late'), '15.12.2026', $category, null, -10, __('tasks.status_in_progress')], $employeeRows[1]);
-        $this->assertSame([3, __('kpi.review.special_title'), null, null, null, '30/50', null, $this->deputy()->short_name], $employeeRows[2]);
+        $this->assertSame([1, 'Доклад о внешней торговле', __('tasks.status_completed'), '15.12.2026', $category, '20/25', -10, null], $employeeRows[0]);
+        $this->assertSame([2, 'Обзор цен на зерно', __('kpi.export.late'), '15.12.2026', $category, null, -10, null], $employeeRows[1]);
+        $this->assertSame([3, __('kpi.review.special_title'), null, null, null, '30/50', null, 'Доклад для Сената'], $employeeRows[2]);
     }
 
     public function test_the_files_are_laid_out_with_a_title_header_and_sector_headings(): void
@@ -144,7 +144,7 @@ class KpiExportTest extends TestCase
         $employee = User::factory()->create(['name' => 'Каримов Азиз', 'sector_id' => 2]);
         $this->taskFor($employee);
 
-        foreach ([new KpiResultsExport($this->december()), new KpiTasksExport($this->december(), 2)] as $export) {
+        foreach ([new KpiResultsExport($this->december()), new KpiTasksExport($this->december())] as $export) {
             $path = tempnam(sys_get_temp_dir(), 'kpi').'.xlsx';
             file_put_contents($path, Excel::raw($export, \Maatwebsite\Excel\Excel::XLSX));
             $sheet = \PhpOffice\PhpSpreadsheet\IOFactory::load($path)->getActiveSheet();
@@ -159,12 +159,29 @@ class KpiExportTest extends TestCase
             $this->assertSame(__('kpi.export.number'), $sheet->getCell('A2')->getValue());
             $this->assertTrue($sheet->getStyle('A2')->getFont()->getBold());
             $this->assertSame('Cambria', $sheet->getStyle('B4')->getFont()->getName());
+            $this->assertEquals([22, 16, 18, 16], array_map(
+                fn (string $cell): float => $sheet->getStyle($cell)->getFont()->getSize(),
+                ['A1', 'A2', "A{$sectorRow}", 'B4'],
+            ));
             $this->assertSame('000000', $sheet->getStyle('B4')->getBorders()->getBottom()->getColor()->getRGB());
             $this->assertSame($employee->sector->name, $sheet->getCell("A{$sectorRow}")->getValue());
             $this->assertContains("A{$sectorRow}:{$last}{$sectorRow}", $sheet->getMergeCells());
             $this->assertSame('EBF1DE', $sheet->getStyle("A{$sectorRow}")->getFill()->getStartColor()->getRGB());
             $this->assertSame('A3', $sheet->getFreezePane());
         }
+    }
+
+    public function test_a_sector_tasks_file_names_the_sector_in_its_title_only(): void
+    {
+        $this->seed();
+        $employee = User::factory()->create(['name' => 'Каримов Азиз', 'sector_id' => 2]);
+        $sector = $employee->sector->name;
+
+        $rows = (new KpiTasksExport($this->december(), 2))->array();
+
+        $this->assertSame(__('kpi.export.sector_tasks_title', ['year' => 2026, 'month' => 'декабрь', 'sector' => $sector])."\n(".__('kpi.export.source').')', $rows[0][0]);
+        $this->assertStringStartsWith('1. ', $rows[2][0]);
+        $this->assertNotContains([$sector], $rows);
     }
 
     public function test_the_tasks_file_colours_each_task_status_like_the_employees_tasks_export(): void
