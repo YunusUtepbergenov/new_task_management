@@ -57,6 +57,10 @@ class TaskLog extends Model
             return __('notifications.log_kpi_remapped') . ' ' . trim($m[1]);
         }
 
+        if ($this->action === 'category_changed' && preg_match('/:\s*(.+)$/', $this->description, $m)) {
+            return __('notifications.log_category_changed') . ' ' . trim($m[1]);
+        }
+
         if ($this->action === 'score_changed' && preg_match('/:\s*(.+)$/', $this->description, $m)) {
             return __('notifications.log_score_changed') . ' ' . trim($m[1]);
         }

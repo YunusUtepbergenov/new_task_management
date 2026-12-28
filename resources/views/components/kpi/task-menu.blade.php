@@ -1,7 +1,7 @@
-@props(['task', 'editable' => false, 'deletable' => false])
+@props(['task', 'editable' => false, 'recategorizable' => false, 'deletable' => false])
 
-{{-- The "more" menu of a task row on an employee's KPI page: change the task's score, delete the task. It uses the row's Alpine state (menu, confirming, editing, value) and the row's score and input refs. --}}
-@if ($editable || $deletable)
+{{-- The "more" menu of a task row on an employee's KPI page: change the task's score or category, delete the task. It uses the row's Alpine state (menu, confirming, editing, value) and the row's score and input refs; the page's pickCategory() opens its category window. --}}
+@if ($editable || $recategorizable || $deletable)
     <button type="button" class="kp-icon-btn kp-more" x-ref="more" x-on:click="menu = ! menu; confirming = false"
             x-bind:aria-expanded="menu" aria-haspopup="menu" title="{{ __('kpi.review.actions') }}" aria-label="{{ __('kpi.review.actions') }}">
         <i class="fa fa-ellipsis-h" aria-hidden="true"></i>
@@ -13,6 +13,13 @@
                 <button type="button" class="kp-menu-item" role="menuitem"
                         x-on:click="menu = false; value = $refs.score.dataset.score; editing = true; setTimeout(() => $refs.input.select(), 60)">
                     <i class="fa fa-pencil" aria-hidden="true"></i> {{ __('kpi.review.change_score') }}
+                </button>
+            @endif
+            @if ($recategorizable)
+                <button type="button" class="kp-menu-item" role="menuitem"
+                        data-id="{{ $task->id }}" data-name="{{ $task->name }}" data-category="{{ $task->score_id }}" data-group="{{ $task->group_id ? 1 : '' }}"
+                        x-on:click="menu = false; pickCategory($el.dataset)">
+                    <i class="fa fa-folder-open-o" aria-hidden="true"></i> {{ __('kpi.review.change_category') }}
                 </button>
             @endif
             @if ($deletable)

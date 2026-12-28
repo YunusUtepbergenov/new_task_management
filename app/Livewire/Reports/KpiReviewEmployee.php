@@ -6,6 +6,7 @@ use App\Models\KpiPenalty;
 use App\Models\KpiPeriod;
 use App\Models\User;
 use App\Services\KpiCalculator;
+use App\Services\TaskService;
 use App\Traits\HasTaskDeletion;
 use App\Traits\ReviewsKpiMonth;
 use DomainException;
@@ -19,7 +20,8 @@ use Livewire\Component;
  * One research employee's KPI month: the tasks it counts and the late ones, for everyone who
  * opens the month's list, with steps to the previous or next employee of that list. Only the
  * director and deputies change anything: they take points for a task, change its score, and
- * score the month's especially important work (category 12). Deputies also delete tasks.
+ * score the month's especially important work (category 12). Deputies also move tasks to another
+ * category and delete them.
  */
 class KpiReviewEmployee extends Component
 {
@@ -107,6 +109,26 @@ class KpiReviewEmployee extends Component
     }
 
     /**
+     * Move one of the employee's counted tasks to another category, and tell the page whether
+     * it took. Only deputies do this.
+     */
+    public function changeCategory(KpiCalculator $calculator, int $taskId, string $category): bool
+    {
+        abort_unless($this->canRecategorize(), 403);
+        $this->resetErrorBag();
+
+        try {
+            $calculator->changeCategory($this->period, $this->employee->tasks()->findOrFail($taskId), $category, Auth::user());
+        } catch (DomainException $exception) {
+            $this->addError('category', $exception->getMessage());
+
+            return false;
+        }
+
+        return true;
+    }
+
+    /**
      * Score the employee's especially important assignments and complex tasks of the month,
      * category 12, with a note of what the score is for, and tell the page whether it took. An
      * empty score takes back the one given, with its note; a note needs a score.
@@ -170,7 +192,14 @@ class KpiReviewEmployee extends Component
             'listQuery' => $this->listQuery(),
             'canReview' => Gate::allows('review', KpiPeriod::class),
             'canDelete' => $this->canDelete(),
+            'canRecategorize' => $this->canRecategorize(),
+            'categoryOptions' => $this->canRecategorize() ? (new TaskService())->categoryOptions() : [],
         ]);
+    }
+
+    private function canRecategorize(): bool
+    {
+        return Auth::user()->isDeputy();
     }
 
     private function canDelete(): bool

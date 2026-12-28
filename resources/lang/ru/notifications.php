@@ -47,6 +47,7 @@ return [
     'log_category' => 'категория',
     'log_kpi_remapped' => 'Категория переведена на методику KPI 2026:',
     'log_score_changed' => 'Оценка изменена:',
+    'log_category_changed' => 'Категория изменена:',
 
     // Validation errors
     'enter_score_for' => 'Введите балл для пользователя:',

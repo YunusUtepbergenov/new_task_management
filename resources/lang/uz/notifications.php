@@ -47,6 +47,7 @@ return [
     'log_category' => 'тоифа',
     'log_kpi_remapped' => 'Тоифа KPI 2026 методикасига ўтказилди:',
     'log_score_changed' => 'Баҳо ўзгартирилди:',
+    'log_category_changed' => 'Тоифа ўзгартирилди:',
 
     // Validation errors
     'enter_score_for' => 'Фойдаланувчи учун балл киритинг:',

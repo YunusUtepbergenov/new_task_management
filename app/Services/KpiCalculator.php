@@ -2,10 +2,12 @@
 
 namespace App\Services;
 
+use App\Models\KpiCategory;
 use App\Models\KpiPenalty;
 use App\Models\KpiPeriod;
 use App\Models\KpiPeriodResult;
 use App\Models\KpiSpecialScore;
+use App\Models\Scores;
 use App\Models\Task;
 use App\Models\TaskLog;
 use App\Models\User;
@@ -13,6 +15,7 @@ use DomainException;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Support\Str;
 
 /**
  * Monthly KPI of the research staff and the journal's editors under the 2026 methodology.
@@ -211,6 +214,54 @@ class KpiCalculator
     }
 
     /**
+     * A deputy moves one of the tasks the open month counts to another category, and the task's
+     * history keeps the change. Scores stay as given, so they must fit the new category. A task
+     * given to several employees has one category, so it changes for all of them, except those
+     * whose score a closed month has counted.
+     *
+     * @throws DomainException when the month is closed or does not count the task, the category
+     *                         is not offered, or a score given does not fit it
+     */
+    public function changeCategory(KpiPeriod $period, Task $task, string $category, User $changedBy): void
+    {
+        DB::transaction(function () use ($period, $task, $category, $changedBy): void {
+            $this->lockOpenMonthCounting($period, $task);
+
+            $newItem = (new TaskService())->scoresList()->firstWhere('id', (int) $category);
+
+            if ($newItem === null) {
+                throw new DomainException(__('kpi.category_not_offered'));
+            }
+
+            $tasks = $task->group_id
+                ? Task::query()->where('group_id', $task->group_id)->whereNull('kpi_period_id')->with(['score', 'kpiCategory', 'user'])->lockForUpdate()->get()
+                : new Collection([$task]);
+
+            foreach ($tasks as $member) {
+                if ($member->total !== null && ($member->total < $newItem->min_score || $member->total > $newItem->max_score)) {
+                    throw new DomainException(__('kpi.score_does_not_fit_category', [
+                        'score' => $this->formatScore($member->total),
+                        'max' => $newItem->max_score,
+                        'name' => $member->user?->name ?? '—',
+                    ]));
+                }
+            }
+
+            foreach ($tasks->where('score_id', '!=', $newItem->id) as $member) {
+                $previous = $member->score ?? $member->kpiCategory;
+                $member->update(TaskService::categoryColumns((string) $newItem->id));
+
+                TaskLog::create([
+                    'task_id' => $member->id,
+                    'user_id' => $changedBy->id,
+                    'action' => 'category_changed',
+                    'description' => __('notifications.log_category_changed').' '.$this->categoryLabel($previous).' → '.$this->categoryLabel($newItem),
+                ]);
+            }
+        });
+    }
+
+    /**
      * Take back a deputy's penalty while its month is open.
      *
      * @throws DomainException when the month is closed
@@ -326,6 +377,14 @@ class KpiCalculator
         }
 
         return $month;
+    }
+
+    /**
+     * A category in the task's history: its number in the methodology, or its shortened name.
+     */
+    private function categoryLabel(Scores|KpiCategory|null $category): string
+    {
+        return $category?->code ?? Str::limit($category?->name ?? '—', 60);
     }
 
     private function formatScore(float $score): string

@@ -1,7 +1,33 @@
 <div class="kp-review"
      x-data="{
+         category: { id: null, name: '', group: false, value: '', search: '', failed: false, saving: false },
+         pickCategory(task) {
+             this.category = { id: Number(task.id), name: task.name, group: task.group === '1', value: task.category, search: '', failed: false, saving: false };
+             this.$refs.categories.showModal();
+             this.$nextTick(() => {
+                 this.$refs.categories.querySelector('input:checked')?.closest('label').scrollIntoView({ block: 'center' });
+                 this.$refs.categorySearch.focus({ preventScroll: true });
+             });
+         },
+         matchesCategory(text) {
+             return this.category.search.toLowerCase().split(/\s+/).filter(Boolean).every((word) => text.toLowerCase().includes(word));
+         },
+         async saveCategory() {
+             this.category.saving = true;
+             this.category.failed = false;
+
+             try {
+                 if (await this.$wire.changeCategory(this.category.id, this.category.value)) {
+                     this.$refs.categories.close();
+                 } else {
+                     this.category.failed = true;
+                 }
+             } finally {
+                 this.category.saving = false;
+             }
+         },
          step(event) {
-             if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.target.closest('input, textarea, select, [contenteditable]') || document.body.classList.contains('modal-open')) {
+             if (event.altKey || event.ctrlKey || event.metaKey || event.shiftKey || event.target.closest('input, textarea, select, dialog, [contenteditable]') || document.body.classList.contains('modal-open')) {
                  return;
              }
 
@@ -215,7 +241,7 @@
                                 @endif
                             </td>
                             @if ($canEdit)
-                                <td class="kp-col-more"><x-kpi.task-menu :task="$task" :editable="$editable" :deletable="$canDelete" /></td>
+                                <td class="kp-col-more"><x-kpi.task-menu :task="$task" :editable="$editable" :recategorizable="$canRecategorize" :deletable="$canDelete" /></td>
                             @endif
                         </tr>
                     @endforeach
@@ -295,5 +321,43 @@
                 </tbody>
             </table>
         </section>
+    @endif
+
+    @if ($canEdit && $canRecategorize)
+        {{-- One window for every task: the row's menu fills it through pickCategory(). --}}
+        <dialog class="kp-dialog" x-ref="categories" wire:ignore.self aria-labelledby="kp-category-title" x-on:click.self="$el.close()">
+            <form class="kp-dialog-body" x-on:submit.prevent="saveCategory()">
+                <header class="kp-dialog-head">
+                    <h4 class="kp-card-title" id="kp-category-title">{{ __('kpi.review.change_category') }}</h4>
+                    <p class="kp-dialog-task" x-text="category.name"></p>
+                    <p class="kp-dialog-note" x-show="category.group"><i class="fa fa-users" aria-hidden="true"></i> {{ __('kpi.review.category_group_hint') }}</p>
+                    <span class="kp-input kp-dialog-search">
+                        <input type="search" x-ref="categorySearch" x-model="category.search" x-on:keydown.enter.prevent placeholder="{{ __('kpi.review.category_search') }}" aria-label="{{ __('kpi.review.category_search') }}">
+                    </span>
+                </header>
+                <div class="kp-options">
+                    @foreach ($categoryOptions as $group)
+                        @if ($group['label'])
+                            <p class="kp-options-label" data-text="{{ collect($group['options'])->map(fn (array $option): string => $group['label'].' '.$option['name'])->toJson(JSON_UNESCAPED_UNICODE) }}"
+                               x-show="JSON.parse($el.dataset.text).some((text) => matchesCategory(text))">{{ $group['label'] }}</p>
+                        @endif
+                        @foreach ($group['options'] as $option)
+                            <label class="kp-option" data-text="{{ $group['label'] }} {{ $option['name'] }}" x-show="matchesCategory($el.dataset.text)">
+                                <input type="radio" name="kp-category" value="{{ $option['value'] }}" x-model="category.value">
+                                <span>{{ $option['name'] }}</span>
+                                <span class="kp-of">{{ __('tasks.max') }}&nbsp;{{ $option['max_score'] }}</span>
+                            </label>
+                        @endforeach
+                    @endforeach
+                </div>
+                <footer class="kp-dialog-foot">
+                    @error('category')
+                        <p class="kp-field-error" role="alert" x-show="category.failed">{{ $message }}</p>
+                    @enderror
+                    <button type="button" class="kp-btn kp-btn--sm" x-on:click="$refs.categories.close()">{{ __('kpi.review.cancel') }}</button>
+                    <button type="submit" class="kp-btn kp-btn--sm kp-btn--primary" x-bind:disabled="category.saving || ! category.value">{{ __('kpi.review.save') }}</button>
+                </footer>
+            </form>
+        </dialog>
     @endif
 </div>

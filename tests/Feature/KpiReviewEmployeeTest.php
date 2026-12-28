@@ -292,6 +292,68 @@ class KpiReviewEmployeeTest extends TestCase
         $this->assertSame(20.0, (float) $task->refresh()->total);
     }
 
+    public function test_a_deputy_moves_a_task_to_another_category_for_every_assignee(): void
+    {
+        $this->seed();
+        $task = $this->ownTask(['score_id' => 101, 'total' => 10, 'group_id' => 'group-1']);
+        $sameGroup = $this->ownTask(['score_id' => 101, 'total' => 5, 'group_id' => 'group-1'], User::factory()->create());
+        $this->actingAs($this->deputy());
+
+        $this->page($this->researcher())
+            ->assertSeeHtml('pickCategory($el.dataset)')
+            ->call('changeCategory', $task->id, '111')
+            ->assertReturned(true)
+            ->assertHasNoErrors();
+
+        foreach ([$task, $sameGroup] as $member) {
+            $this->assertSame([111, 2], [(int) $member->refresh()->score_id, (int) $member->kpi_category_id]);
+            $this->assertDatabaseHas('task_logs', ['task_id' => $member->id, 'user_id' => $this->deputy()->id, 'action' => 'category_changed']);
+        }
+
+        $this->assertSame(10.0, (float) $task->total);
+    }
+
+    /**
+     * @return array<string, array{string, string}>
+     */
+    public static function refusedCategories(): array
+    {
+        return [
+            'one whose maximum is below the score' => ['105', 'kpi.score_does_not_fit_category'],
+            'one no longer offered' => ['1', 'kpi.category_not_offered'],
+        ];
+    }
+
+    #[DataProvider('refusedCategories')]
+    public function test_a_category_the_task_cannot_take_is_explained(string $category, string $message): void
+    {
+        $this->seed();
+        $task = $this->ownTask(['score_id' => 101, 'total' => 20]);
+        $this->actingAs($this->deputy());
+
+        $this->page($this->researcher())
+            ->call('changeCategory', $task->id, $category)
+            ->assertReturned(false)
+            ->assertHasErrors('category')
+            ->assertSee(__($message, ['score' => '20', 'max' => 10, 'name' => $this->researcher()->name]));
+
+        $this->assertSame(101, (int) $task->refresh()->score_id);
+    }
+
+    public function test_only_deputies_change_a_category(): void
+    {
+        $this->seed();
+        $task = $this->ownTask(['score_id' => 101]);
+        $this->actingAs(User::factory()->director()->create());
+
+        $this->page($this->researcher())
+            ->assertDontSeeHtml('pickCategory($el.dataset)')
+            ->call('changeCategory', $task->id, '111')
+            ->assertForbidden();
+
+        $this->assertSame(101, (int) $task->refresh()->score_id);
+    }
+
     public function test_a_deputy_deletes_a_task_from_the_page(): void
     {
         $this->seed();
